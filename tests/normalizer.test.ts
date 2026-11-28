@@ -3,6 +3,7 @@ import type { VideoFormat } from "@/types";
 import {
   compareVideoFormats,
   detectAudioRole,
+  normalizeAudioFormat,
   normalizeVideoFormat,
   resolveFileSize,
 } from "@/utils/normalizer";
@@ -93,5 +94,38 @@ describe("normalizer utils", () => {
     expect(detectAudioRole({ format_note: "original (default)" } as VideoFormat).role).toBe("original");
     expect(detectAudioRole({ format_note: "English - dubbed" } as VideoFormat).role).toBe("dubbed");
     expect(detectAudioRole({ format_note: "Descriptive audio" } as VideoFormat).role).toBe("descriptive");
+  });
+
+  it("localizes audio format labels without leaking hardcoded Chinese", () => {
+    const itMessages: Record<string, string> = {
+      "common.unknown": "Sconosciuto",
+      "detail.unknownResolution": "Risoluzione sconosciuta",
+      "detail.audioRole.original": "Originale",
+      "detail.audioChannels.stereo": "Stereo",
+    };
+    const audio: VideoFormat = {
+      format_id: "251-24",
+      ext: "webm",
+      resolution: "audio only",
+      height: null,
+      width: null,
+      fps: null,
+      vcodec: "none",
+      acodec: "opus",
+      audio_channels: 2,
+      language: "en",
+      filesize: 58_510_540,
+      filesize_approx: null,
+      format_note: "original",
+      tbr: 130,
+      abr: 130,
+    };
+    const normalized = normalizeAudioFormat(audio, 60, {
+      t: (key) => itMessages[key] ?? key,
+      locale: "it-IT",
+    });
+    expect(normalized.languageLabel).toBe("Inglese");
+    expect(normalized.roleLabel).toBe("Originale");
+    expect(normalized.channelsLabel).toBe("Stereo");
   });
 });

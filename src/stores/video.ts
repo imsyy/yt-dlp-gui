@@ -91,7 +91,7 @@ export const useVideoStore = defineStore("video", () => {
         isPlaylist = true;
         playlistEntries = entries.map((e, i) => ({
           id: e.id || String(i + 1),
-          title: e.title || `第 ${i + 1} P`,
+          title: e.title || i18n.global.t("detail.playlistPart", { n: i + 1 }),
           duration: e.duration ?? null,
           url: e.url || "",
           playlist_index: e.playlist_index,
@@ -149,7 +149,10 @@ export const useVideoStore = defineStore("video", () => {
         playlistEntries,
       };
     } catch (e: unknown) {
-      const raw = e instanceof Error ? e.message : String(e) || "获取视频信息失败";
+      const raw =
+        e instanceof Error
+          ? e.message
+          : String(e) || i18n.global.t("home.quickPrepareFailed");
       if (/err_ytdlp_not_installed/.test(raw)) {
         const statusStore = useStatusStore();
         statusStore.showYtdlpSetupModal = true;
