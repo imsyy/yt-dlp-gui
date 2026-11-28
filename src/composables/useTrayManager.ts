@@ -14,19 +14,20 @@ import { useDownloadStore } from "@/stores/download";
  * @returns 包含托盘初始化与操作方法的对象
  */
 export const useTrayManager = () => {
-  const { t: translate } = useI18n();
+  const { t: translate, locale } = useI18n();
   const settingStore = useSettingStore();
   const downloadStore = useDownloadStore();
 
   /**
    * 同步托盘右键菜单的语言文本（显示/退出）
    */
-  const syncTrayMenu = (): void => {
+  const syncTrayMenu = (): Promise<void> =>
     invoke("update_tray_menu", {
       showLabel: translate("tray.show"),
       quitLabel: translate("tray.quit"),
+    }).catch((error) => {
+      console.error("[YDL GUI] failed to update tray menu:", error);
     });
-  };
 
   /**
    * 同步托盘图标的系统级可见性
@@ -64,14 +65,14 @@ export const useTrayManager = () => {
    * @returns Promise<void>
    */
   const setupTray = async (): Promise<void> => {
-    watch(() => settingStore.locale, syncTrayMenu);
+    watch(locale, () => void syncTrayMenu());
     watch(
       () => settingStore.showTrayIcon,
       () => void syncTrayVisibility(),
     );
     await listen("tray-quit-requested", () => handleQuitRequest());
     await syncTrayVisibility();
-    syncTrayMenu();
+    await syncTrayMenu();
   };
 
   return {
