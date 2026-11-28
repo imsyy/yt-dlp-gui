@@ -54,6 +54,12 @@ export const localeEntries: LocaleEntry[] = [
     match: (languageCandidate) => languageCandidate.startsWith("hu"),
   },
   {
+    code: "it-IT",
+    flag: "🇮🇹",
+    label: "Italiano",
+    match: (languageCandidate) => languageCandidate.startsWith("it"),
+  },
+  {
     code: "ja-JP",
     flag: "🇯🇵",
     label: "日本語",
