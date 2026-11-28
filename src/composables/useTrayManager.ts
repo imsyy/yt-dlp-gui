@@ -21,13 +21,16 @@ export const useTrayManager = () => {
   /**
    * 同步托盘右键菜单的语言文本（显示/退出）
    */
-  const syncTrayMenu = (): Promise<void> =>
-    invoke("update_tray_menu", {
-      showLabel: translate("tray.show"),
-      quitLabel: translate("tray.quit"),
-    }).catch((error) => {
+  const syncTrayMenu = async (): Promise<void> => {
+    try {
+      await invoke("update_tray_menu", {
+        showLabel: translate("tray.show"),
+        quitLabel: translate("tray.quit"),
+      });
+    } catch (error) {
       console.error("[YDL GUI] failed to update tray menu:", error);
-    });
+    }
+  };
 
   /**
    * 同步托盘图标的系统级可见性
