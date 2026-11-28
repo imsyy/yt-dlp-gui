@@ -1,0 +1,33 @@
+{
+  "home": {
+    "slogan": "Incolla il link di un video, scarica subito",
+    "inputPlaceholder": "Inserisci l'URL del video...",
+    "parse": "Analizza",
+    "pasteFromClipboard": "Incolla",
+    "parseHistory": "Cronologia",
+    "noHistory": "Nessuna cronologia",
+    "enterValidUrl": "Inserisci un URL valido",
+    "standardMode": "Standard",
+    "batchMode": "Multiplo",
+    "batchPlaceholder": "Incolla un URL video per riga; i duplicati vengono rimossi automaticamente\nPremi Ctrl + Invio per avviare l'analisi",
+    "parseBatch": "Analizza {count} URL",
+    "batchEmpty": "Inserisci almeno un URL valido",
+    "batchLimit": "È possibile analizzare fino a {count} URL alla volta",
+    "batchPasted": "Rilevati {count} URL dagli appunti",
+    "batchComplete": "Analisi multipla completata: {succeeded} riusciti, {failed} non riusciti",
+    "batchAllFailed": "Analisi non riuscita per tutti gli URL",
+    "pendingBehavior": "Apri le opzioni in attesa dopo l'analisi",
+    "quickBehavior": "Scarica subito con le opzioni predefinite",
+    "quickSettings": "Impostazioni download rapido",
+    "quickPrepareFailed": "Impossibile recuperare le informazioni del video",
+    "maxQuality": "Qualità massima",
+    "tips": [
+      "Problemi con il download? Vai su Impostazioni per configurare i cookie o aggiornare yt-dlp",
+      "Supporta migliaia di siti web tra cui YouTube, Bilibili, Twitter, ecc.",
+      "Scegli la modalità solo video o solo audio in base alle tue esigenze",
+      "Assicurati di aver impostato una cartella di download prima di iniziare",
+      "Per YouTube è consigliato installare il runtime Deno per ottenere l'elenco completo dei formati",
+      "Usa i tasti Su/Giù della tastiera per scorrere la cronologia delle analisi"
+    ]
+  }
+}
