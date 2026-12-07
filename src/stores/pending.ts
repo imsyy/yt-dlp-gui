@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { useSettingStore } from "@/stores/setting";
 import { getCodecKey } from "@/utils/formats";
-import type { FetchedVideoData, PendingItem, VideoFormat } from "@/types";
+import type { FetchedVideoData, PendingItem, VideoFormat, VideoInfo } from "@/types";
 
 const generateId = () => `pd_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -19,6 +19,24 @@ const selectVideoFormat = (
     candidates[0]?.format_id ??
     ""
   );
+};
+
+const selectSubtitleInAppLanguage = (info: VideoInfo, locale: string): string[] => {
+  const full = locale.toLowerCase();
+  const base = full.split("-")[0];
+  for (const language of new Set([full, base])) {
+    if (!language || language === "live_chat") continue;
+    for (const [source, tracks] of [
+      ["sub", info.subtitles],
+      ["auto", info.automatic_captions],
+    ] as const) {
+      const match = Object.entries(tracks ?? {}).find(
+        ([key, entries]) => key.toLowerCase() === language && entries.length > 0,
+      );
+      if (match) return [`${source}:${match[0]}`];
+    }
+  }
+  return [];
 };
 
 /**
@@ -74,7 +92,14 @@ export const createPendingItem = (data: FetchedVideoData, quick = false): Pendin
     customArgs: quick
       ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
       : settingStore.defaultCustomArgs,
-    selectedSubtitles: [],
+    selectedSubtitles:
+      settingStore.autoSelectSubtitles &&
+      !quick &&
+      !data.isPlaylist &&
+      settingStore.defaultDownloadMode !== "audio" &&
+      !settingStore.defaultExtractAudio
+        ? selectSubtitleInAppLanguage(data.videoInfo, settingStore.locale)
+        : [],
     liveFromStart: data.videoInfo.is_live === true || data.videoInfo.live_status === "is_live",
   };
 };

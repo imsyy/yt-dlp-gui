@@ -208,3 +208,45 @@ test("codec preferences restore through the existing setting persistence", () =>
   expect(useSettingStore(restored).preferredAudioCodec).toBe("aac");
   disposePinia(restored);
 });
+
+test("preselects one matching subtitle only when the standard setting is enabled", () => {
+  const settings = useSettingStore();
+  const track = [{ ext: "vtt", url: "https://example.com/sub.vtt" }];
+  const video = {
+    ...data,
+    videoInfo: {
+      ...data.videoInfo,
+      subtitles: { en: track, "en-US": track, live_chat: track },
+      automatic_captions: { "en-US": track, fr: track },
+    },
+  };
+
+  expect(createPendingItem(video).selectedSubtitles).toEqual([]);
+  settings.autoSelectSubtitles = true;
+  expect(createPendingItem(video).selectedSubtitles).toEqual(["sub:en-US"]);
+  expect(createPendingItem(video, true).selectedSubtitles).toEqual([]);
+  expect(createPendingItem({ ...video, isPlaylist: true }).selectedSubtitles).toEqual([]);
+
+  settings.defaultDownloadMode = "audio";
+  expect(createPendingItem(video).selectedSubtitles).toEqual([]);
+});
+
+test("uses a matching automatic subtitle or the generic language, without selecting other languages", () => {
+  const settings = useSettingStore();
+  settings.autoSelectSubtitles = true;
+  const track = [{ ext: "vtt", url: "https://example.com/sub.vtt" }];
+  const video = {
+    ...data,
+    videoInfo: {
+      ...data.videoInfo,
+      subtitles: { en: track, "en-US": [] },
+      automatic_captions: { "en-US": track },
+    },
+  };
+
+  expect(createPendingItem(video).selectedSubtitles).toEqual(["auto:en-US"]);
+  video.videoInfo.automatic_captions["en-US"] = [];
+  expect(createPendingItem(video).selectedSubtitles).toEqual(["sub:en"]);
+  video.videoInfo.subtitles.en = [];
+  expect(createPendingItem(video).selectedSubtitles).toEqual([]);
+});

@@ -91,6 +91,7 @@ export const useSettingStore = defineStore(
 
     /** 标准流程新解析任务的默认额外选项 */
     const defaultEmbedSubs = ref(false);
+    const autoSelectSubtitles = ref(false);
     const defaultEmbedThumbnail = ref(false);
     const defaultWriteThumbnail = ref(false);
     const defaultWriteDescription = ref(false);
@@ -197,6 +198,7 @@ export const useSettingStore = defineStore(
       preferredVideoCodec,
       preferredAudioCodec,
       defaultEmbedSubs,
+      autoSelectSubtitles,
       defaultEmbedThumbnail,
       defaultWriteThumbnail,
       defaultWriteDescription,
