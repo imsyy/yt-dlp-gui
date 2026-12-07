@@ -68,7 +68,7 @@ export const useVideoStore = defineStore("video", () => {
    */
   const fetchVideoInfo = async (
     targetUrl: string,
-    options: { silent?: boolean; customArgs?: string } = {},
+    options: { silent?: boolean; customArgs?: string; fastPlaylist?: boolean } = {},
   ): Promise<FetchedVideoData | null> => {
     const settingStore = useSettingStore();
     fetching.value = true;
@@ -83,12 +83,13 @@ export const useVideoStore = defineStore("video", () => {
         cookieBrowser,
         proxy: settingStore.proxy || null,
         customArgs: options.customArgs ?? settingStore.defaultCustomArgs,
+        fastPlaylist: options.fastPlaylist ?? false,
       });
       let videoInfo: VideoInfo;
       let isPlaylist = false;
       let playlistEntries: PlaylistEntry[] = [];
 
-      const entries = filterPlaylistEntries(info.entries || []);
+      const entries = filterPlaylistEntries(info.entries || [], info.requested_entries);
 
       if ((info._type === "playlist" || info._type === "multi_video") && entries.length) {
         isPlaylist = true;
@@ -151,6 +152,9 @@ export const useVideoStore = defineStore("video", () => {
         isPlaylist,
         playlistEntries,
         playlistIncomplete,
+        playlistOverview:
+          isPlaylist &&
+          entries.some((entry) => entry._type === "url" || entry._type === "url_transparent"),
       };
     } catch (e: unknown) {
       const raw =

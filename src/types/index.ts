@@ -218,6 +218,7 @@ export interface DownloadTask {
 
 export interface FetchedVideoData {
   playlistIncomplete?: boolean;
+  playlistOverview?: boolean;
   url: string;
   videoInfo: VideoInfo;
   videoFormats: VideoFormat[];
@@ -259,6 +260,7 @@ export interface PendingItem extends FetchedVideoData {
 }
 
 export interface PlaylistEntry {
+  _type?: string;
   playlist_index?: number | null;
   id: string;
   title: string;
@@ -297,6 +299,7 @@ export interface VideoInfo {
   /** Playlist fields — present when the URL is a playlist */
   _type?: string;
   entries?: Array<PlaylistEntry | null>;
+  requested_entries?: number[];
   playlist_count?: number;
 }
 
