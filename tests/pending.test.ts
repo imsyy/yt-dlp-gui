@@ -304,3 +304,17 @@ test("restored legacy tasks stay disabled and saved rules survive retries", () =
     titleReplacement: "",
   });
 });
+
+test("refresh updates the incomplete playlist indicator without replacing the selection", () => {
+  const store = usePendingStore();
+  const playlist = {
+    ...data,
+    isPlaylist: true,
+    playlistEntries: [{ id: "3", title: "Three", url: "", duration: 60, playlist_index: 3 }],
+  };
+  const id = store.add({ ...playlist, playlistIncomplete: true });
+  expect(store.activeItem?.playlistIncomplete).toBe(true);
+  store.refresh(id, { ...playlist, playlistIncomplete: false });
+  expect(store.activeItem?.playlistIncomplete).toBe(false);
+  expect(store.activeItem?.selectedPlaylistItems).toEqual([3]);
+});

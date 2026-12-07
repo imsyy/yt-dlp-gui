@@ -74,7 +74,10 @@ export const useVideoStore = defineStore("video", () => {
     fetching.value = true;
     try {
       const { cookieFile, cookieBrowser } = await getCookieArgs();
-      const info = await invoke<VideoInfo>("fetch_video_info", {
+      const { info, playlistIncomplete } = await invoke<{
+        info: VideoInfo;
+        playlistIncomplete: boolean;
+      }>("fetch_video_info", {
         url: targetUrl,
         cookieFile,
         cookieBrowser,
@@ -147,6 +150,7 @@ export const useVideoStore = defineStore("video", () => {
         audioFormats,
         isPlaylist,
         playlistEntries,
+        playlistIncomplete,
       };
     } catch (e: unknown) {
       const raw =
