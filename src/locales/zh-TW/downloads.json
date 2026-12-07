@@ -71,6 +71,7 @@
   "detail": {
     "videoLink": "影片連結",
     "playlist": "播放清單",
+    "playlistPart": "第 {n} P",
     "setDownloadDirFirst": "請先設定下載目錄",
     "refreshSuccess": "重新整理成功",
     "startDownloadFailed": "啟動下載失敗",
@@ -78,6 +79,18 @@
     "videoOnly": "僅影片",
     "defaultQuality": "預設畫質",
     "unknownVideo": "未知影片",
+    "unknownResolution": "未知解析度",
+    "audioRole": {
+      "original": "原聲",
+      "dubbed": "配音",
+      "descriptive": "口述影像",
+      "default": "預設"
+    },
+    "audioChannels": {
+      "mono": "單聲道",
+      "stereo": "立體聲",
+      "multi": "{count}聲道"
+    },
     "end": "結束",
     "estimatedSize": "預估大小:",
     "downloadNow": "立即下載",
