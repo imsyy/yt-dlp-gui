@@ -147,6 +147,7 @@ const recodeOptions = computed(() => [
   { label: "MKV", value: "mkv" },
   { label: "WebM", value: "webm" },
   { label: "MP3", value: "mp3" },
+  { label: "M4A (AAC)", value: "m4a" },
   { label: "FLAC", value: "flac" },
 ]);
 
