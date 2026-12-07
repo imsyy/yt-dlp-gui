@@ -318,3 +318,43 @@ test("refresh updates the incomplete playlist indicator without replacing the se
   expect(store.activeItem?.playlistIncomplete).toBe(false);
   expect(store.activeItem?.selectedPlaylistItems).toEqual([3]);
 });
+
+test("single-video codec preference cannot replace original audio with a dub", () => {
+  const settings = useSettingStore();
+  settings.preferredAudioCodec = "aac";
+  const original = {
+    ...format("original"),
+    language: "es",
+    format_note: "original",
+    acodec: "opus",
+  };
+  const dub = { ...format("dub"), language: "ru", format_note: "dubbed", acodec: "mp4a.40.2" };
+  expect(createPendingItem({ ...data, audioFormats: [original, dub] }).selectedAudioFormat).toBe(
+    "original",
+  );
+  const sameLanguage = { ...original, format_id: "same-language", acodec: "mp4a.40.2" };
+  expect(
+    createPendingItem({ ...data, audioFormats: [original, dub, sameLanguage] }).selectedAudioFormat,
+  ).toBe("same-language");
+});
+
+test("normal, quick and refreshed playlists default to automatic audio per entry", () => {
+  useSettingStore().preferredAudioCodec = "aac";
+  const source = {
+    ...codecData(),
+    isPlaylist: true,
+    playlistEntries: [
+      { id: "first", title: "First", duration: 60, url: "", playlist_index: 1 },
+      { id: "second", title: "Second", duration: 60, url: "", playlist_index: 2 },
+    ],
+  };
+  const store = usePendingStore();
+  const id = store.add(source);
+  expect(store.activeItem?.selectedAudioFormat).toBe("");
+  expect(createPendingItem(source, true).selectedAudioFormat).toBe("");
+  store.refresh(id, source);
+  expect(store.activeItem?.selectedAudioFormat).toBe("");
+  store.activeItem!.selectedAudioFormat = "aac";
+  store.refresh(id, source);
+  expect(store.activeItem?.selectedAudioFormat).toBe("aac");
+});

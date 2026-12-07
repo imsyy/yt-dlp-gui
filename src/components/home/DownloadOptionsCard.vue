@@ -13,6 +13,7 @@ const props = defineProps<{
   audioFormats: VideoFormat[];
   videoInfo: VideoInfo;
   extractAudio?: boolean;
+  isPlaylist?: boolean;
 }>();
 
 const downloadMode = defineModel<"default" | "video" | "audio">("downloadMode", {
@@ -139,14 +140,17 @@ const handleVideoCodecChange = (value: string) => {
 };
 
 const handleAudioCodecChange = (value: string) => {
-  settingStore.preferredAudioCodec = value;
+  if (!props.isPlaylist) settingStore.preferredAudioCodec = value;
   selectedAudioCodec.value = value;
+  if (props.isPlaylist && !selectedAudioFormat.value) return;
   const visibleSelections = selectedAudioFormat.value
     .split("+")
     .filter((id) => filteredAudioFormats.value.some((format) => format.format_id === id));
   selectedAudioFormat.value = visibleSelections.length
     ? visibleSelections.join("+")
-    : filteredAudioFormats.value[0]?.format_id || "";
+    : props.isPlaylist
+      ? ""
+      : filteredAudioFormats.value[0]?.format_id || "";
 };
 
 watch(
@@ -179,6 +183,10 @@ watch(
   ],
   () => {
     const preferred = settingStore.preferredAudioCodec;
+    if (props.isPlaylist && !selectedAudioFormat.value) {
+      selectedAudioCodec.value = "all";
+      return;
+    }
     const selectedIds = selectedAudioFormat.value.split("+");
     const selectionsMatch = props.audioFormats
       .filter((format) => selectedIds.includes(format.format_id))
@@ -247,11 +255,16 @@ watch(
           "
           :multiple="multipleAudio"
           :options="audioFormatOptions"
+          :placeholder="isPlaylist ? $t('detail.automaticPlaylistAudio') : undefined"
+          :clearable="isPlaylist"
           size="small"
           style="min-width: 0"
           @update:value="handleAudioFormatChange"
         />
       </n-flex>
+      <n-text v-if="isPlaylist && downloadMode !== 'video' && selectedAudioFormat" depth="3">
+        {{ $t("detail.playlistAudioIdHint") }}
+      </n-text>
     </n-flex>
   </n-card>
 </template>

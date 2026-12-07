@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { useSettingStore } from "@/stores/setting";
-import { getCodecKey } from "@/utils/formats";
+import { getCodecKey, selectPreferredAudioFormat } from "@/utils/formats";
 import type { FetchedVideoData, PendingItem, VideoFormat, VideoInfo } from "@/types";
 
 const generateId = () => `pd_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -70,12 +70,10 @@ export const createPendingItem = (data: FetchedVideoData, quick = false): Pendin
       maxHeight,
       quick ? settingStore.quickPreferredFps : undefined,
     ),
-    selectedAudioFormat:
-      data.audioFormats.find(
-        (format) => getCodecKey(format.acodec) === settingStore.preferredAudioCodec,
-      )?.format_id ??
-      data.audioFormats[0]?.format_id ??
-      "",
+    // Raw audio IDs are per-entry. A playlist defaults to yt-dlp's own choice for each item.
+    selectedAudioFormat: data.isPlaylist
+      ? ""
+      : selectPreferredAudioFormat(data.audioFormats, settingStore.preferredAudioCodec),
     startTime: null,
     endTime: null,
     forceKeyframesAtCuts: false,
@@ -190,7 +188,9 @@ export const usePendingStore = defineStore("pending", () => {
     );
     item.selectedAudioFormat = retainedAudio.length
       ? retainedAudio.join("+")
-      : (data.audioFormats[0]?.format_id ?? "");
+      : data.isPlaylist
+        ? ""
+        : (data.audioFormats[0]?.format_id ?? "");
   };
 
   /**

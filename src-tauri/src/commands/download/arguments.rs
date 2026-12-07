@@ -60,6 +60,21 @@ fn requires_audio_extraction(params: &DownloadParams) -> bool {
 /// 根据下载模式与格式选择，构建 `-f` 格式参数。
 /// `no_merge` 为 true 时用逗号分别下载各格式，不丢弃已选音轨。
 fn build_format_args(params: &DownloadParams) -> Vec<String> {
+    // Preserve a separate automatic audio download for playlists that explicitly disable merging.
+    if params.download_mode == "default"
+        && params.no_merge
+        && !explicitly_extracts_audio(params)
+        && !params.no_playlist
+        && params.playlist_items.is_some()
+        && params.audio_format.as_deref().is_none_or(str::is_empty)
+    {
+        if let Some(video) = params.video_format.as_deref().filter(|id| !id.is_empty()) {
+            return vec![
+                "-f".to_string(),
+                format!("{video}/bestvideo/best[vcodec!=none],bestaudio"),
+            ];
+        }
+    }
     let mut args = build_format_selector_args(params);
     let selected_video = params
         .video_format
@@ -900,6 +915,24 @@ mod ffmpeg_requirement_tests {
             build_format_args(&value),
             ["-f", "140-en/bestaudio/best,140-es/bestaudio/best"]
         );
+    }
+
+    #[test]
+    fn playlist_automatic_audio_does_not_pin_the_first_audio_id() {
+        let mut value = params();
+        value.playlist_items = Some("1,2".into());
+        value.audio_format = None;
+        assert_eq!(
+            build_format_args(&value),
+            ["-f", "137[acodec!=none]/137+bestaudio/best[vcodec!=none][acodec!=none]/bestvideo*+bestaudio/best"]
+        );
+        value.no_merge = true;
+        assert_eq!(
+            build_format_args(&value),
+            ["-f", "137/bestvideo/best[vcodec!=none],bestaudio"]
+        );
+        value.download_mode = "audio".into();
+        assert_eq!(build_format_args(&value), ["-f", "bestaudio/best"]);
     }
 
     #[test]
