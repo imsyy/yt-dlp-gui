@@ -60,19 +60,22 @@ fn requires_audio_extraction(params: &DownloadParams) -> bool {
 /// 根据下载模式与格式选择，构建 `-f` 格式参数。
 /// `no_merge` 为 true 时用逗号分别下载各格式，不丢弃已选音轨。
 fn build_format_args(params: &DownloadParams) -> Vec<String> {
-    // Preserve a separate automatic audio download for playlists that explicitly disable merging.
+    // The first item's videoHasAudio flag cannot describe the same ID in later entries.
     if params.download_mode == "default"
-        && params.no_merge
         && !explicitly_extracts_audio(params)
         && !params.no_playlist
         && params.playlist_items.is_some()
         && params.audio_format.as_deref().is_none_or(str::is_empty)
     {
         if let Some(video) = params.video_format.as_deref().filter(|id| !id.is_empty()) {
-            return vec![
-                "-f".to_string(),
-                format!("{video}/bestvideo/best[vcodec!=none],bestaudio"),
-            ];
+            let selector = if params.no_merge {
+                format!("{video}/bestvideo/best[vcodec!=none],bestaudio")
+            } else {
+                format!(
+                    "{video}[vcodec!=none][acodec!=none]/{video}[vcodec!=none]+bestaudio/bestvideo+bestaudio/best"
+                )
+            };
+            return vec!["-f".to_string(), selector];
         }
     }
     let mut args = build_format_selector_args(params);
@@ -922,10 +925,18 @@ mod ffmpeg_requirement_tests {
         let mut value = params();
         value.playlist_items = Some("1,2".into());
         value.audio_format = None;
-        assert_eq!(
-            build_format_args(&value),
-            ["-f", "137[acodec!=none]/137+bestaudio/best[vcodec!=none][acodec!=none]/bestvideo*+bestaudio/best"]
-        );
+        // Whether the first item's selected ID is combined must not affect later items.
+        for first_has_audio in [false, true] {
+            value.video_has_audio = first_has_audio;
+            assert!(requires_ffmpeg(&value));
+            assert_eq!(
+                build_format_args(&value),
+                [
+                    "-f",
+                    "137[vcodec!=none][acodec!=none]/137[vcodec!=none]+bestaudio/bestvideo+bestaudio/best"
+                ]
+            );
+        }
         value.no_merge = true;
         assert_eq!(
             build_format_args(&value),

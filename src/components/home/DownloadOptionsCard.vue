@@ -251,7 +251,9 @@ watch(
         />
         <n-select
           :value="
-            multipleAudio ? selectedAudioFormat.split('+').filter(Boolean) : selectedAudioFormat
+            multipleAudio
+              ? selectedAudioFormat.split('+').filter(Boolean)
+              : selectedAudioFormat || null
           "
           :multiple="multipleAudio"
           :options="audioFormatOptions"
