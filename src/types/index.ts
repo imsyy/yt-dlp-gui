@@ -217,6 +217,7 @@ export interface DownloadTask {
 }
 
 export interface FetchedVideoData {
+  playlistIncomplete?: boolean;
   url: string;
   videoInfo: VideoInfo;
   videoFormats: VideoFormat[];

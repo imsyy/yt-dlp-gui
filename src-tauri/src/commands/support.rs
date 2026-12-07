@@ -99,16 +99,23 @@ pub async fn run_ytdlp_capture(
     output.map_err(|e| format!("err_run_ytdlp:{}", e))
 }
 
-/// 运行 yt-dlp -J 并解析 JSON 输出（用于获取视频信息、封面列表、字幕列表等）
-pub async fn run_ytdlp_json(
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoAnalysis {
+    info: Value,
+    playlist_incomplete: bool,
+}
+
+/// Home analysis keeps usable playlist entries, but must not hide an extractor failure.
+pub async fn analyze_video_json(
     app: &AppHandle,
     url: &str,
     extra_args: &[&str],
     cookie_file: Option<&str>,
     cookie_browser: Option<&str>,
     proxy: Option<&str>,
-) -> Result<Value, String> {
-    run_ytdlp_json_tracked(
+) -> Result<VideoAnalysis, String> {
+    let output = capture_ytdlp_json(
         app,
         None,
         url,
@@ -117,10 +124,56 @@ pub async fn run_ytdlp_json(
         cookie_browser,
         proxy,
     )
-    .await
+    .await?;
+    analyze_video_output(&output)
 }
 
-/// 同 `run_ytdlp_json`，额外把子进程 pid 登记到 `run_id` 名下，供工具任务取消时终止。
+fn analyze_video_output(output: &std::process::Output) -> Result<VideoAnalysis, String> {
+    parse_video_analysis(
+        &String::from_utf8_lossy(&output.stdout),
+        &String::from_utf8_lossy(&output.stderr),
+        output.status.success(),
+    )
+}
+
+fn parse_video_analysis(
+    stdout: &str,
+    stderr: &str,
+    succeeded: bool,
+) -> Result<VideoAnalysis, String> {
+    if let Some(info) = parse_json_from_stdout(stdout) {
+        let is_playlist = matches!(
+            info.get("_type").and_then(Value::as_str),
+            Some("playlist" | "multi_video")
+        );
+        if is_playlist {
+            let has_entries = info
+                .get("entries")
+                .and_then(Value::as_array)
+                .is_some_and(|entries| entries.iter().any(Value::is_object));
+            if has_entries {
+                return Ok(VideoAnalysis {
+                    info,
+                    playlist_incomplete: !succeeded
+                        || stderr
+                            .lines()
+                            .any(|line| line.trim_start().starts_with("ERROR:")),
+                });
+            }
+            if succeeded && stderr.trim().is_empty() {
+                return Err("err_parse_video_info:no_playlist_entries".to_string());
+            }
+        } else if succeeded {
+            return Ok(VideoAnalysis {
+                info,
+                playlist_incomplete: false,
+            });
+        }
+    }
+    Err(json_capture_error(stdout, stderr))
+}
+
+/// Parse toolbox yt-dlp metadata and optionally register the process for cancellation.
 pub async fn run_ytdlp_json_tracked(
     app: &AppHandle,
     run_id: Option<&str>,
@@ -130,6 +183,30 @@ pub async fn run_ytdlp_json_tracked(
     cookie_browser: Option<&str>,
     proxy: Option<&str>,
 ) -> Result<Value, String> {
+    let output = capture_ytdlp_json(
+        app,
+        run_id,
+        url,
+        extra_args,
+        cookie_file,
+        cookie_browser,
+        proxy,
+    )
+    .await?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    parse_json_from_stdout(&stdout)
+        .ok_or_else(|| json_capture_error(&stdout, &String::from_utf8_lossy(&output.stderr)))
+}
+
+async fn capture_ytdlp_json(
+    app: &AppHandle,
+    run_id: Option<&str>,
+    url: &str,
+    extra_args: &[&str],
+    cookie_file: Option<&str>,
+    cookie_browser: Option<&str>,
+    proxy: Option<&str>,
+) -> Result<std::process::Output, String> {
     let mut args = vec![
         "-J".to_string(),
         "--ignore-config".to_string(),
@@ -154,26 +231,24 @@ pub async fn run_ytdlp_json_tracked(
     append_cookie_proxy_args(&mut args, cookie_file, cookie_browser, proxy);
     args.push(url.to_string());
 
-    let output = run_ytdlp_capture(app, run_id, args).await?;
+    run_ytdlp_capture(app, run_id, args).await
+}
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
-
-    // 优先从 stdout 解析 JSON（yt-dlp 可能在 stderr 输出警告但仍成功，且可能输出多行格式化 JSON）
-    if let Some(val) = parse_json_from_stdout(&stdout) {
-        return Ok(val);
-    }
-
-    // 未找到 JSON，从 stderr 提取 ERROR 行作为错误信息
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let err = extract_ytdlp_error(&stderr);
+fn json_capture_error(stdout: &str, stderr: &str) -> String {
+    let err = extract_ytdlp_error(stderr);
     if err.is_empty() {
-        let stdout_err = extract_ytdlp_error(&stdout);
-        if !stdout_err.is_empty() {
-            return Err(stdout_err);
+        let stdout_err = stdout
+            .lines()
+            .filter(|line| line.trim_start().starts_with("ERROR:"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        if stdout_err.is_empty() {
+            "err_parse_video_info:empty_json".to_string()
+        } else {
+            stdout_err
         }
-        Err("err_parse_video_info:empty_json".to_string())
     } else {
-        Err(err)
+        err
     }
 }
 
@@ -233,6 +308,57 @@ pub fn extract_ytdlp_error(stderr: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const PLAYLIST: &str = r#"{"_type":"playlist","entries":[{"id":"one","playlist_index":1},null,{"id":"three","playlist_index":3}]}"#;
+
+    #[test]
+    fn incomplete_playlist_keeps_metadata_and_indices() {
+        for (stderr, succeeded) in [
+            ("ERROR: [youtube] Item unavailable", false),
+            ("ERROR: [youtube] Item unavailable", true),
+            ("", false),
+        ] {
+            let analysis = parse_video_analysis(PLAYLIST, stderr, succeeded).unwrap();
+            assert!(analysis.playlist_incomplete);
+            assert_eq!(analysis.info["entries"][2]["playlist_index"], 3);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn partial_playlist_from_a_failed_child_process_remains_usable() {
+        let output = std::process::Command::new("sh")
+            .args([
+                "-c",
+                r#"printf '%s\n' "$1"; printf '%s\n' 'ERROR: item unavailable' >&2; exit 1"#,
+                "fake-ytdlp",
+                PLAYLIST,
+            ])
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        let playlist = analyze_video_output(&output).unwrap();
+        assert!(playlist.playlist_incomplete);
+        assert_eq!(playlist.info["entries"][2]["id"], "three");
+    }
+
+    #[test]
+    fn successful_playlist_with_placeholders_is_not_necessarily_partial() {
+        let analysis = parse_video_analysis(PLAYLIST, "WARNING: sample", true).unwrap();
+        assert!(!analysis.playlist_incomplete);
+    }
+
+    #[test]
+    fn no_usable_playlist_entries_or_failed_single_video_are_not_successes() {
+        let empty = r#"{"_type":"playlist","entries":[null]}"#;
+        assert_eq!(
+            parse_video_analysis(empty, "", true).err().unwrap(),
+            "err_parse_video_info:no_playlist_entries",
+        );
+        let single = r#"{"id":"video","title":"Video"}"#;
+        assert!(parse_video_analysis(single, "ERROR: timeout", false).is_err());
+        assert!(parse_video_analysis(single, "", true).is_ok());
+    }
 
     #[test]
     fn test_parse_json_single_line() {

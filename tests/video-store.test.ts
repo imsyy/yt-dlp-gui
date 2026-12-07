@@ -18,7 +18,10 @@ vi.mock("@/utils/format", () => ({ showErrorDialog: vi.fn() }));
 beforeEach(() => {
   setActivePinia(createPinia());
   vi.mocked(invoke).mockReset();
-  vi.mocked(invoke).mockResolvedValue({ title: "Video", formats: [] });
+  vi.mocked(invoke).mockResolvedValue({
+    info: { title: "Video", formats: [] },
+    playlistIncomplete: false,
+  });
 });
 
 test("does not request Deno installation when an alternate runtime is selected", async () => {
@@ -39,16 +42,20 @@ test("applies global custom arguments when fetching metadata", async () => {
 
 test.each(["playlist", "multi_video"])("recognizes %s posts with multiple videos", async (type) => {
   vi.mocked(invoke).mockResolvedValue({
-    _type: type,
-    title: "Post",
-    entries: [
-      { id: "first", title: "First", formats: [], playlist_index: 1 },
-      null,
-      { id: "third", title: "Third", formats: [], playlist_index: 3 },
-    ],
+    info: {
+      _type: type,
+      title: "Post",
+      entries: [
+        { id: "first", title: "First", formats: [], playlist_index: 1 },
+        null,
+        { id: "third", title: "Third", formats: [], playlist_index: 3 },
+      ],
+    },
+    playlistIncomplete: true,
   });
   const result = await useVideoStore().fetchVideoInfo("https://example.com/post");
   expect(result?.isPlaylist).toBe(true);
+  expect(result?.playlistIncomplete).toBe(true);
   expect(result?.playlistEntries.map((entry) => entry.playlist_index)).toEqual([1, 3]);
 });
 

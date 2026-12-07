@@ -14,6 +14,8 @@
     "batchEmpty": "Enter at least one valid URL",
     "batchLimit": "Up to {count} URLs can be parsed at once",
     "batchPasted": "Detected {count} URLs from the clipboard",
+    "playlistIncomplete": "Playlist analysis was incomplete. Only the entries that could be analyzed are available to download.",
+    "batchWithIncompletePlaylists": "Batch analysis: {succeeded} complete, {partial} partial playlist(s), {failed} failed.",
     "batchComplete": "Batch parsing complete: {succeeded} succeeded, {failed} failed",
     "batchAllFailed": "All URLs failed to parse",
     "pendingBehavior": "Open pending options after parsing",

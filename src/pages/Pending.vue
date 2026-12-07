@@ -191,6 +191,10 @@ const handleDownload = async () => {
           class="section-card"
         />
 
+        <n-alert v-if="activeItem.playlistIncomplete" type="warning" class="section-card">
+          {{ $t("home.playlistIncomplete") }}
+        </n-alert>
+
         <n-card
           v-if="activeItem.isPlaylist && activeItem.playlistEntries.length > 0"
           size="small"

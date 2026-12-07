@@ -173,6 +173,7 @@ export const usePendingStore = defineStore("pending", () => {
     item.audioFormats = data.audioFormats;
     item.isPlaylist = data.isPlaylist;
     item.playlistEntries = data.playlistEntries;
+    item.playlistIncomplete = data.playlistIncomplete;
     const indices = data.playlistEntries.map((entry, i) => entry.playlist_index ?? i + 1);
     item.selectedPlaylistItems = data.isPlaylist
       ? wasPlaylist

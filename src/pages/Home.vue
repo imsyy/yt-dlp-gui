@@ -289,6 +289,9 @@ const handleSearch = async (): Promise<void> => {
         : settingStore.defaultCustomArgs,
   });
   if (fetchedData) {
+    if (preparingTaskId && fetchedData.playlistIncomplete) {
+      window.$message.warning(translate("home.playlistIncomplete"));
+    }
     historyStore.add(trimmedUrl, fetchedData.videoInfo.title);
     const hasSubmitted = await handleParsedData(fetchedData, preparingTaskId);
     if (hasSubmitted && settingStore.homeDownloadBehavior === "pending") {
@@ -318,6 +321,7 @@ const handleBatchSearch = async (): Promise<void> => {
 
   batchParsing.value = true;
   let succeededCount = 0;
+  let incompleteCount = 0;
   const preparingTasks = new Map<string, string>();
   if (settingStore.homeDownloadBehavior === "quick") {
     for (const targetUrl of targetUrls) {
@@ -339,6 +343,7 @@ const handleBatchSearch = async (): Promise<void> => {
         historyStore.add(targetUrl, fetchedData.videoInfo.title);
         if (await handleParsedData(fetchedData, preparingTasks.get(targetUrl))) {
           succeededCount += 1;
+          if (fetchedData.playlistIncomplete) incompleteCount += 1;
         }
       } else {
         const preparingTaskId = preparingTasks.get(targetUrl);
@@ -350,12 +355,22 @@ const handleBatchSearch = async (): Promise<void> => {
   }
 
   if (succeededCount > 0) {
-    window.$message.success(
-      translate("home.batchComplete", {
-        succeeded: succeededCount,
-        failed: targetUrls.length - succeededCount,
-      }),
-    );
+    if (incompleteCount > 0) {
+      window.$message.warning(
+        translate("home.batchWithIncompletePlaylists", {
+          succeeded: succeededCount - incompleteCount,
+          partial: incompleteCount,
+          failed: targetUrls.length - succeededCount,
+        }),
+      );
+    } else {
+      window.$message.success(
+        translate("home.batchComplete", {
+          succeeded: succeededCount,
+          failed: targetUrls.length - succeededCount,
+        }),
+      );
+    }
     batchInput.value = "";
     if (settingStore.homeDownloadBehavior === "pending") router.push({ name: "pending" });
   } else {
