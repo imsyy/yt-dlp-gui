@@ -77,6 +77,8 @@
     "startDownloadFailed": "启动下载失败",
     "audioOnly": "仅音频",
     "videoOnly": "仅视频",
+    "automaticPlaylistAudio": "为每条视频自动选择",
+    "playlistAudioIdHint": "手动选择的音频编号来自首个已解析的条目，在其他条目里可能对应不同语言。清空选择可按条目自动选轨。",
     "defaultQuality": "默认画质",
     "unknownVideo": "未知视频",
     "unknownResolution": "未知清晰度",

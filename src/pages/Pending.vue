@@ -244,6 +244,7 @@ const handleDownload = async () => {
           v-model:download-mode="activeItem.downloadMode"
           v-model:selected-video-format="activeItem.selectedVideoFormat"
           v-model:selected-audio-format="activeItem.selectedAudioFormat"
+          :is-playlist="activeItem.isPlaylist"
           :video-formats="activeItem.videoFormats"
           :extract-audio="activeItem.extractAudio"
           :audio-formats="activeItem.audioFormats"

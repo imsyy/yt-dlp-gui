@@ -45,22 +45,40 @@ const audioRoleRank = (format: VideoFormat): number => {
   return 0;
 };
 
-/**
- * 保留 yt-dlp 的语言偏好语义，优先原声，再按是否 DRC、码率排序。
- * 旧逻辑只比较码率，会把高码率配音轨误设为默认值。
- */
-export const compareAudioFormats = (a: VideoFormat, b: VideoFormat): number => {
+const compareAudioLanguagePreference = (a: VideoFormat, b: VideoFormat): number => {
   if (a.language_preference != null && b.language_preference != null) {
     const preferenceDifference = b.language_preference - a.language_preference;
     if (preferenceDifference !== 0) return preferenceDifference;
   }
 
-  const roleDifference = audioRoleRank(b) - audioRoleRank(a);
-  if (roleDifference !== 0) return roleDifference;
+  return audioRoleRank(b) - audioRoleRank(a);
+};
+
+/** Rank languages and roles before DRC and bitrate. */
+export const compareAudioFormats = (a: VideoFormat, b: VideoFormat): number => {
+  const languageDifference = compareAudioLanguagePreference(a, b);
+  if (languageDifference !== 0) return languageDifference;
 
   const aDrc = /\bdrc\b/i.test(a.format_note || "") ? 1 : 0;
   const bDrc = /\bdrc\b/i.test(b.format_note || "") ? 1 : 0;
   if (aDrc !== bDrc) return aDrc - bDrc;
 
   return (b.abr || b.tbr || 0) - (a.abr || a.tbr || 0);
+};
+
+/** Formats are already ranked by the analyzer. A codec preference must not change the language. */
+export const selectPreferredAudioFormat = (
+  formats: VideoFormat[],
+  preferredCodec: string,
+): string => {
+  const first = formats[0];
+  if (!first) return "";
+  const language = first.language?.toLowerCase() || "";
+  const preferred = formats.find(
+    (format) =>
+      getCodecKey(format.acodec) === preferredCodec &&
+      (format.language?.toLowerCase() || "") === language &&
+      compareAudioLanguagePreference(first, format) === 0,
+  );
+  return (preferred ?? first).format_id;
 };
