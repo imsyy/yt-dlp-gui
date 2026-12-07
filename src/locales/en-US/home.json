@@ -21,6 +21,7 @@
     "quickSettings": "Quick download settings",
     "quickPrepareFailed": "Failed to fetch video information",
     "maxQuality": "Maximum quality",
+    "quickPreferredFps": "Preferred frame rate",
     "tips": [
       "Having download issues? Go to Settings to configure cookies or update yt-dlp",
       "Supports thousands of websites including YouTube, Bilibili, Twitter, etc.",

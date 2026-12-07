@@ -9,11 +9,18 @@ const selectVideoFormat = (
   formats: VideoFormat[],
   preferredCodec: string,
   maxHeight?: number,
+  preferredFps?: number,
 ): string => {
   const withinHeight = maxHeight
     ? formats.filter((format) => format.height != null && format.height <= maxHeight)
     : formats;
-  const candidates = withinHeight.length ? withinHeight : formats;
+  const qualityCandidates = withinHeight.length ? withinHeight : formats;
+  const fpsCandidates = preferredFps
+    ? qualityCandidates.filter(
+        (format) => format.fps != null && Math.round(format.fps) === preferredFps,
+      )
+    : [];
+  const candidates = fpsCandidates.length ? fpsCandidates : qualityCandidates;
   return (
     candidates.find((format) => getCodecKey(format.vcodec) === preferredCodec)?.format_id ??
     candidates[0]?.format_id ??
@@ -61,6 +68,7 @@ export const createPendingItem = (data: FetchedVideoData, quick = false): Pendin
       data.videoFormats,
       settingStore.preferredVideoCodec,
       maxHeight,
+      quick ? settingStore.quickPreferredFps : undefined,
     ),
     selectedAudioFormat:
       data.audioFormats.find(

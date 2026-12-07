@@ -21,6 +21,7 @@
     "quickSettings": "快速下载配置",
     "quickPrepareFailed": "获取视频信息失败",
     "maxQuality": "最高画质",
+    "quickPreferredFps": "首选帧率",
     "tips": [
       "遇到下载问题？请前往设置中填写 Cookie 或更新 yt-dlp 版本",
       "支持 YouTube、Bilibili、Twitter 等上千个网站",
