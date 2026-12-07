@@ -16,8 +16,17 @@ export const filterPlaylistEntries = <T extends { playlist_index?: number | null
 export const getPlaylistDownloadOptions = (isPlaylist: boolean, selectedItems: number[]) => {
   if (!isPlaylist) return { noPlaylist: true, playlistItems: null };
   if (!selectedItems.length) return null;
-  return {
-    noPlaylist: false,
-    playlistItems: [...new Set(selectedItems)].sort((a, b) => a - b).join(","),
-  };
+  const indices = [...new Set(selectedItems)].sort((a, b) => a - b);
+  const ranges: string[] = [];
+  for (let i = 0; i < indices.length; i++) {
+    const first = indices[i];
+    let last = first;
+    while (indices[i + 1] === last + 1) {
+      last = indices[++i];
+    }
+    // yt-dlp's stop is inclusive. Never use an open range: a partial analysis
+    // may have left out items that were never shown or selected.
+    ranges.push(first === last ? String(first) : `${first}:${last}`);
+  }
+  return { noPlaylist: false, playlistItems: ranges.join(",") };
 };
