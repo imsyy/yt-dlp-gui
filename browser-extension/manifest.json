@@ -7,8 +7,14 @@
   "permissions": ["cookies", "contextMenus", "notifications", "tabs", "storage"],
   "host_permissions": ["http://127.0.0.1:17654/*", "http://*/*", "https://*/*"],
   "background": {
+    "scripts": ["background.js"],
     "service_worker": "background.js",
     "type": "module"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{3caa0881-4cac-4b61-a077-66b976e66bda}"
+    }
   },
   "action": {
     "default_popup": "popup.html",
