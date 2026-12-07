@@ -142,6 +142,9 @@ pub struct DownloadParams {
     pub ffmpeg_args: Option<String>,
     /// 自定义 yt-dlp 附加参数（如 --sleep-requests、--sleep-interval）
     pub custom_args: Option<String>,
+    /// Apply a yt-dlp Python regex to the title before naming the output.
+    pub title_regex: Option<String>,
+    pub title_replacement: Option<String>,
     pub subtitles: Vec<String>,
     pub start_time: Option<f64>,
     pub end_time: Option<f64>,

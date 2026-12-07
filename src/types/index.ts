@@ -177,6 +177,8 @@ export interface DownloadTaskParams {
   limitRate: string | null;
   ffmpegArgs: string | null;
   customArgs: string | null;
+  titleRegex?: string | null;
+  titleReplacement?: string | null;
   subtitles: string[];
   startTime: number | null;
   endTime: number | null;
@@ -224,6 +226,8 @@ export interface FetchedVideoData {
 }
 
 export interface PendingItem extends FetchedVideoData {
+  titleRegex: string;
+  titleReplacement: string;
   id: string;
   createdAt: number;
   selectedPlaylistItems: number[];

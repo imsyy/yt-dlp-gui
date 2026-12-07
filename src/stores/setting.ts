@@ -73,6 +73,8 @@ export const useSettingStore = defineStore(
     /** 文件名静态前缀/后缀（后缀插入扩展名前） */
     const filenamePrefix = ref("");
     const filenameSuffix = ref("");
+    const titleRegex = ref("");
+    const titleReplacement = ref("");
 
     /** 并发分片数，0 = 不启用 */
     const concurrentFragments = ref(0);
@@ -192,6 +194,8 @@ export const useSettingStore = defineStore(
       playlistSubfolders,
       filenamePrefix,
       filenameSuffix,
+      titleRegex,
+      titleReplacement,
       concurrentFragments,
       noOverwrites,
       defaultFfmpegArgs,

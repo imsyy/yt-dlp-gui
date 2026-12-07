@@ -36,6 +36,8 @@ export const normalizeTaskParams = (params?: Partial<DownloadTaskParams>): Downl
   limitRate: params?.limitRate ?? null,
   ffmpegArgs: params?.ffmpegArgs ?? null,
   customArgs: params?.customArgs ?? null,
+  titleRegex: params?.titleRegex ?? null,
+  titleReplacement: params?.titleReplacement ?? null,
   subtitles: Array.isArray(params?.subtitles) ? params.subtitles : [],
   startTime: params?.startTime ?? null,
   endTime: params?.endTime ?? null,

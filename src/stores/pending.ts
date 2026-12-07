@@ -100,6 +100,8 @@ export const createPendingItem = (data: FetchedVideoData, quick = false): Pendin
     customArgs: quick
       ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
       : settingStore.defaultCustomArgs,
+    titleRegex: settingStore.titleRegex,
+    titleReplacement: settingStore.titleReplacement,
     selectedSubtitles:
       settingStore.autoSelectSubtitles &&
       !quick &&

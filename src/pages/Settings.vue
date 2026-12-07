@@ -299,6 +299,26 @@ watch(
       </n-flex>
     </n-card>
 
+    <n-card :title="$t('settings.titleReplacement')" size="small" class="section-card">
+      <n-flex vertical :size="8">
+        <n-text depth="3">{{ $t("settings.titleReplacementHint") }}</n-text>
+        <n-input-group>
+          <n-input
+            v-model:value="settingStore.titleRegex"
+            :placeholder="$t('settings.titleRegexPlaceholder')"
+            :input-props="{ 'aria-label': $t('settings.titleRegexPlaceholder') }"
+            clearable
+          />
+          <n-input
+            v-model:value="settingStore.titleReplacement"
+            :placeholder="$t('settings.titleReplacementPlaceholder')"
+            :input-props="{ 'aria-label': $t('settings.titleReplacementPlaceholder') }"
+            clearable
+          />
+        </n-input-group>
+      </n-flex>
+    </n-card>
+
     <n-card :title="$t('detail.customArgs')" size="small" class="section-card">
       <n-input
         v-model:value="settingStore.defaultCustomArgs"

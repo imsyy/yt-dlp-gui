@@ -3,6 +3,7 @@ import { createPinia, disposePinia, setActivePinia } from "pinia";
 import { createPersistedState } from "pinia-plugin-persistedstate";
 import { useSettingStore } from "@/stores/setting";
 import { createPendingItem, usePendingStore } from "@/stores/pending";
+import { normalizeTaskParams } from "@/utils/taskParams";
 import type { FetchedVideoData, VideoFormat } from "@/types";
 
 vi.mock("@/locales", () => ({ resolveLocale: () => "en-US", setI18nLocale: vi.fn() }));
@@ -275,4 +276,31 @@ test("quick downloads prefer the selected frame rate within the quality limit", 
   settings.quickPreferredFps = 60;
   video.videoFormats.pop();
   expect(createPendingItem(video, true).selectedVideoFormat).toBe("h264-30");
+});
+
+test("normal, quick and refreshed items retain their original title rule", () => {
+  const settings = useSettingStore();
+  const store = usePendingStore();
+  settings.titleRegex = String.raw`^prefix\s+`;
+  settings.titleReplacement = "";
+  const id = store.add(data);
+  const quick = createPendingItem(data, true);
+  settings.titleRegex = "";
+  settings.titleReplacement = "new";
+  store.refresh(id, data);
+  expect(store.activeItem).toMatchObject({
+    titleRegex: String.raw`^prefix\s+`,
+    titleReplacement: "",
+  });
+  expect(quick).toMatchObject({ titleRegex: String.raw`^prefix\s+`, titleReplacement: "" });
+  expect(createPendingItem(data).titleRegex).toBe("");
+});
+
+test("restored legacy tasks stay disabled and saved rules survive retries", () => {
+  expect(normalizeTaskParams()).toMatchObject({ titleRegex: null, titleReplacement: null });
+  const pattern = String.raw`^prefix\s+`;
+  expect(normalizeTaskParams({ titleRegex: pattern, titleReplacement: "" })).toMatchObject({
+    titleRegex: pattern,
+    titleReplacement: "",
+  });
 });

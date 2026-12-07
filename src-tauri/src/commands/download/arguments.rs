@@ -200,6 +200,17 @@ fn build_format_selector_args(params: &DownloadParams) -> Vec<String> {
     }
 }
 
+fn append_title_replacement_args(args: &mut Vec<String>, params: &DownloadParams) {
+    if let Some(pattern) = params.title_regex.as_ref().filter(|value| !value.is_empty()) {
+        args.extend([
+            "--replace-in-metadata".to_string(),
+            "title".to_string(),
+            pattern.clone(),
+            params.title_replacement.clone().unwrap_or_default(),
+        ]);
+    }
+}
+
 /// 构建 yt-dlp 下载参数
 pub(super) fn build_download_args(
     app: &AppHandle,
@@ -305,6 +316,8 @@ pub(super) fn build_download_args(
             args.push(format!("FFmpeg:{}", ffmpeg_args));
         }
     }
+    append_title_replacement_args(&mut args, params);
+
     // 用户自定义 yt-dlp 附加参数（如 --sleep-requests、--sleep-interval 等，解决 Issue #50）
     if let Some(ref custom) = params.custom_args {
         if !custom.trim().is_empty() {
@@ -690,6 +703,8 @@ mod ffmpeg_requirement_tests {
             limit_rate: None,
             ffmpeg_args: None,
             custom_args: None,
+            title_regex: None,
+            title_replacement: None,
             subtitles: Vec::new(),
             start_time: None,
             end_time: None,
@@ -927,5 +942,38 @@ mod ffmpeg_requirement_tests {
         value.start_time = None;
         value.remux_format = Some("mkv".into());
         assert!(requires_ffmpeg(&value));
+    }
+}
+
+#[cfg(test)]
+mod metadata_replacement_tests {
+    use super::{append_title_replacement_args, DownloadParams};
+
+    #[test]
+    fn empty_or_missing_regex_does_not_add_arguments() {
+        for title_regex in [None, Some(String::new())] {
+            let params = DownloadParams {
+                title_regex,
+                title_replacement: Some("ignored".into()),
+                ..Default::default()
+            };
+            let mut args = Vec::new();
+            append_title_replacement_args(&mut args, &params);
+            assert!(args.is_empty());
+        }
+    }
+
+    #[test]
+    fn preserves_regex_and_replacement_as_separate_arguments() {
+        for (title_replacement, expected) in [(Some(""), ""), (Some(r"\1 ✨"), r"\1 ✨"), (None, "")] {
+            let params = DownloadParams {
+                title_regex: Some(r"^prefix\s+(.*)".into()),
+                title_replacement: title_replacement.map(str::to_string),
+                ..Default::default()
+            };
+            let mut args = Vec::new();
+            append_title_replacement_args(&mut args, &params);
+            assert_eq!(args, ["--replace-in-metadata", "title", r"^prefix\s+(.*)", expected]);
+        }
     }
 }
