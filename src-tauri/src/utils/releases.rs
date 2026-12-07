@@ -23,12 +23,15 @@ pub fn get_ytdlp_latest_release_url() -> String {
 
 /// 当前平台下 yt-dlp 可执行文件在对应通道中的资产名。
 fn ytdlp_asset_name() -> &'static str {
-    if cfg!(target_os = "windows") {
-        "yt-dlp.exe"
-    } else if cfg!(target_os = "macos") {
-        "yt-dlp_macos"
-    } else {
-        "yt-dlp_linux"
+    ytdlp_asset_for_platform(std::env::consts::OS, std::env::consts::ARCH)
+}
+
+fn ytdlp_asset_for_platform(os: &str, arch: &str) -> &'static str {
+    match (os, arch) {
+        ("windows", "aarch64") => "yt-dlp_arm64.exe",
+        ("windows", _) => "yt-dlp.exe",
+        ("macos", _) => "yt-dlp_macos",
+        _ => "yt-dlp_linux",
     }
 }
 
@@ -52,11 +55,11 @@ pub fn get_ytdlp_download_url_for_channel(channel: &str) -> Result<String, Strin
 /// 获取当前所选通道的 yt-dlp 下载地址（根据平台）。
 pub fn get_ytdlp_download_url() -> String {
     get_ytdlp_download_url_for_channel(get_ytdlp_channel().as_str()).unwrap_or_else(|_| {
-            format!(
-                "https://github.com/yt-dlp/yt-dlp/releases/latest/download/{}",
-                ytdlp_asset_name()
-            )
-        })
+        format!(
+            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/{}",
+            ytdlp_asset_name()
+        )
+    })
 }
 
 /// 获取 Deno 下载地址（根据平台和架构）
@@ -122,5 +125,21 @@ pub fn get_ffmpeg_download_urls() -> [(&'static str, &'static str); 2] {
             ("ffmpeg", "https://github.com/eugeneware/ffmpeg-static/releases/latest/download/ffmpeg-linux-x64"),
             ("ffprobe", "https://github.com/eugeneware/ffmpeg-static/releases/latest/download/ffprobe-linux-x64"),
         ],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ytdlp_asset_for_platform;
+
+    #[test]
+    fn selects_native_ytdlp_for_windows_on_arm_only() {
+        assert_eq!(
+            ytdlp_asset_for_platform("windows", "aarch64"),
+            "yt-dlp_arm64.exe"
+        );
+        assert_eq!(ytdlp_asset_for_platform("windows", "x86_64"), "yt-dlp.exe");
+        assert_eq!(ytdlp_asset_for_platform("macos", "aarch64"), "yt-dlp_macos");
+        assert_eq!(ytdlp_asset_for_platform("linux", "x86_64"), "yt-dlp_linux");
     }
 }
