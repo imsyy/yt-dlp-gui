@@ -358,3 +358,21 @@ test("normal, quick and refreshed playlists default to automatic audio per entry
   store.refresh(id, source);
   expect(store.activeItem?.selectedAudioFormat).toBe("aac");
 });
+
+test("full refresh clears playlist overview and preserves selected entry numbers", () => {
+  const store = usePendingStore();
+  const overview = {
+    ...data,
+    playlistOverview: true,
+    isPlaylist: true,
+    playlistEntries: [
+      { id: "one", title: "One", duration: 60, url: "", playlist_index: 1 },
+      { id: "three", title: "Three", duration: 60, url: "", playlist_index: 3 },
+    ],
+  };
+  const id = store.add(overview);
+  store.activeItem!.selectedPlaylistItems = [3];
+  store.refresh(id, { ...overview, playlistOverview: false });
+  expect(store.activeItem?.playlistOverview).toBe(false);
+  expect(store.activeItem?.selectedPlaylistItems).toEqual([3]);
+});

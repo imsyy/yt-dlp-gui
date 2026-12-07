@@ -22,6 +22,7 @@ const url = ref("");
 const batchInput = ref("");
 const batchParsing = ref(false);
 const showQuickSettings = ref(false);
+const fastPlaylist = ref(false);
 const BATCH_LIMIT = 50;
 
 /**
@@ -236,14 +237,16 @@ watch(
  * 处理视频解析成功后的数据分发（加入待下载列表或发起快速下载任务）
  *
  * @param videoData 解析成功的视频详细元数据
+ * @param quick 是否直接启动下载
  * @param preparingTaskId 提前占位的准备中任务 ID（可选）
  * @returns Promise<boolean> 是否成功提交处理
  */
 const handleParsedData = async (
   videoData: FetchedVideoData,
+  quick: boolean,
   preparingTaskId?: string,
 ): Promise<boolean> => {
-  if (settingStore.homeDownloadBehavior === "pending") {
+  if (!quick) {
     pendingStore.add(videoData);
     return true;
   }
@@ -277,24 +280,23 @@ const handleSearch = async (): Promise<void> => {
     return;
   }
   if (!ensureQuickDownloadConfigured()) return;
-  const preparingTaskId =
-    settingStore.homeDownloadBehavior === "quick"
-      ? await createPreparingTask(trimmedUrl)
-      : undefined;
+  const quick = settingStore.homeDownloadBehavior === "quick";
+  const fastPlaylistMode = !quick && fastPlaylist.value;
+  const preparingTaskId = quick ? await createPreparingTask(trimmedUrl) : undefined;
   if (preparingTaskId) await router.push({ name: "downloads" });
   const fetchedData = await videoStore.fetchVideoInfo(trimmedUrl, {
-    customArgs:
-      settingStore.homeDownloadBehavior === "quick"
-        ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
-        : settingStore.defaultCustomArgs,
+    fastPlaylist: fastPlaylistMode,
+    customArgs: quick
+      ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
+      : settingStore.defaultCustomArgs,
   });
   if (fetchedData) {
     if (preparingTaskId && fetchedData.playlistIncomplete) {
       window.$message.warning(translate("home.playlistIncomplete"));
     }
     historyStore.add(trimmedUrl, fetchedData.videoInfo.title);
-    const hasSubmitted = await handleParsedData(fetchedData, preparingTaskId);
-    if (hasSubmitted && settingStore.homeDownloadBehavior === "pending") {
+    const hasSubmitted = await handleParsedData(fetchedData, quick, preparingTaskId);
+    if (hasSubmitted && !quick) {
       router.push({ name: "pending" });
     }
   } else if (preparingTaskId) {
@@ -319,11 +321,13 @@ const handleBatchSearch = async (): Promise<void> => {
   }
   if (!ensureQuickDownloadConfigured()) return;
 
+  const quick = settingStore.homeDownloadBehavior === "quick";
+  const fastPlaylistMode = !quick && fastPlaylist.value;
   batchParsing.value = true;
   let succeededCount = 0;
   let incompleteCount = 0;
   const preparingTasks = new Map<string, string>();
-  if (settingStore.homeDownloadBehavior === "quick") {
+  if (quick) {
     for (const targetUrl of targetUrls) {
       preparingTasks.set(targetUrl, await createPreparingTask(targetUrl));
     }
@@ -334,14 +338,14 @@ const handleBatchSearch = async (): Promise<void> => {
     for (const targetUrl of targetUrls) {
       const fetchedData = await videoStore.fetchVideoInfo(targetUrl, {
         silent: true,
-        customArgs:
-          settingStore.homeDownloadBehavior === "quick"
-            ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
-            : settingStore.defaultCustomArgs,
+        fastPlaylist: fastPlaylistMode,
+        customArgs: quick
+          ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
+          : settingStore.defaultCustomArgs,
       });
       if (fetchedData) {
         historyStore.add(targetUrl, fetchedData.videoInfo.title);
-        if (await handleParsedData(fetchedData, preparingTasks.get(targetUrl))) {
+        if (await handleParsedData(fetchedData, quick, preparingTasks.get(targetUrl))) {
           succeededCount += 1;
           if (fetchedData.playlistIncomplete) incompleteCount += 1;
         }
@@ -372,7 +376,7 @@ const handleBatchSearch = async (): Promise<void> => {
       );
     }
     batchInput.value = "";
-    if (settingStore.homeDownloadBehavior === "pending") router.push({ name: "pending" });
+    if (!quick) router.push({ name: "pending" });
   } else {
     window.$message.error(translate("home.batchAllFailed"));
   }
@@ -504,6 +508,19 @@ const handleBatchSearch = async (): Promise<void> => {
           </div>
         </Transition>
       </div>
+      <n-flex
+        v-if="settingStore.homeDownloadBehavior === 'pending'"
+        vertical
+        align="center"
+        :size="4"
+      >
+        <n-checkbox v-model:checked="fastPlaylist" :disabled="isBusy" size="small">
+          {{ $t("home.fastPlaylistAnalysis") }}
+        </n-checkbox>
+        <n-text v-if="fastPlaylist" depth="3" style="font-size: 12px; text-align: center">
+          {{ $t("home.fastPlaylistAnalysisHint") }}
+        </n-text>
+      </n-flex>
       <n-flex :size="8" justify="center">
         <n-button size="small" strong secondary round @click="handlePaste">
           <template #icon>
