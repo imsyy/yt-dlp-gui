@@ -197,6 +197,24 @@ const handleSubmit = async () => {
           <n-form-item :label="$t('detail.ffmpegArgs')">
             <n-input :value="draft.ffmpegArgs" @update:value="draft.ffmpegArgs = $event || null" />
           </n-form-item>
+          <n-form-item :label="$t('settings.titleReplacement')">
+            <n-input-group>
+              <n-input
+                :value="draft.titleRegex ?? ''"
+                :placeholder="$t('settings.titleRegexPlaceholder')"
+                :input-props="{ 'aria-label': $t('settings.titleRegexPlaceholder') }"
+                clearable
+                @update:value="draft.titleRegex = $event || null"
+              />
+              <n-input
+                :value="draft.titleReplacement ?? ''"
+                :placeholder="$t('settings.titleReplacementPlaceholder')"
+                :input-props="{ 'aria-label': $t('settings.titleReplacementPlaceholder') }"
+                clearable
+                @update:value="draft.titleReplacement = $event"
+              />
+            </n-input-group>
+          </n-form-item>
           <n-form-item :label="$t('detail.customArgs')">
             <n-input
               :value="draft.customArgs"

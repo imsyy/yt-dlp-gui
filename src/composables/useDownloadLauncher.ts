@@ -229,6 +229,8 @@ export const useDownloadLauncher = () => {
       limitRate: item.limitRate || null,
       ffmpegArgs: item.ffmpegArgs || null,
       customArgs: item.customArgs || null,
+      titleRegex: item.titleRegex || null,
+      titleReplacement: item.titleRegex ? item.titleReplacement : null,
       subtitles: item.selectedSubtitles,
       startTime,
       endTime,

@@ -20,6 +20,13 @@ fn format_duration(secs: f64) -> String {
     }
 }
 
+fn is_download_error(line: &str) -> bool {
+    line.starts_with("ERROR:")
+        || line
+            .split_once(": error: ")
+            .is_some_and(|(_, detail)| detail.starts_with("--replace-in-metadata "))
+}
+
 /// 处理 yt-dlp 的一行输出：解析进度并发送事件到前端
 fn process_output_line(
     app: &AppHandle,
@@ -27,7 +34,7 @@ fn process_output_line(
     processes: &Arc<Mutex<HashMap<String, DownloadProcessInfo>>>,
     line: &str,
 ) {
-    if line.starts_with("ERROR:") {
+    if is_download_error(line) {
         if let Ok(mut map) = processes.lock() {
             if let Some(info) = map.get_mut(task_id) {
                 info.errors.record(line);
@@ -464,4 +471,19 @@ fn resolve_output_file(
                 .unwrap_or_default()
         })
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod download_error_tests {
+    use super::is_download_error;
+
+    #[test]
+    fn includes_yt_dlp_parser_diagnostics_for_invalid_title_rules() {
+        assert!(is_download_error(
+            "yt-dlp.exe: error: --replace-in-metadata title '(' '' is invalid; missing )"
+        ));
+        assert!(is_download_error("ERROR: media unavailable"));
+        assert!(!is_download_error("Usage: yt-dlp [OPTIONS] URL [URL...]"));
+        assert!(!is_download_error("[download] Destination: error: a clip.mp4"));
+    }
 }

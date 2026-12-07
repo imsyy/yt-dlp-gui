@@ -85,6 +85,8 @@ const createItem = (options: Partial<PendingItem> = {}): PendingItem => ({
   limitRate: "",
   ffmpegArgs: "",
   customArgs: "",
+  titleRegex: "",
+  titleReplacement: "",
   selectedSubtitles: [],
   liveFromStart: false,
   ...options,
@@ -210,4 +212,16 @@ test("a store startup failure remains available for diagnostics and is shown to 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("queues the snapshotted title rule, including an empty replacement", async () => {
+  const pattern = String.raw`^prefix\s+`;
+  const item = createItem({ titleRegex: pattern, titleReplacement: "" });
+  expect(await useDownloadLauncher().launchDownload(item)).toBe("started");
+  expect(addTask).toHaveBeenCalledWith(
+    expect.objectContaining({
+      params: expect.objectContaining({ titleRegex: pattern, titleReplacement: "" }),
+    }),
+    undefined,
+  );
 });
