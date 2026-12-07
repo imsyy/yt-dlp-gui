@@ -34,6 +34,7 @@ export const useSettingStore = defineStore(
     /** 快速下载默认参数 */
     const quickDownloadMode = ref<"default" | "video" | "audio">("default");
     const quickMaxHeight = ref(1080);
+    const quickPreferredFps = ref(0);
     const quickEmbedThumbnail = ref(false);
     const quickWriteThumbnail = ref(false);
     const quickWriteDescription = ref(false);
@@ -168,6 +169,7 @@ export const useSettingStore = defineStore(
       homeDownloadBehavior,
       quickDownloadMode,
       quickMaxHeight,
+      quickPreferredFps,
       quickEmbedThumbnail,
       quickWriteThumbnail,
       quickWriteDescription,

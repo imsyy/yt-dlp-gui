@@ -250,3 +250,29 @@ test("uses a matching automatic subtitle or the generic language, without select
   video.videoInfo.subtitles.en = [];
   expect(createPendingItem(video).selectedSubtitles).toEqual([]);
 });
+
+test("quick downloads prefer the selected frame rate within the quality limit", () => {
+  const settings = useSettingStore();
+  settings.quickMaxHeight = 1080;
+  settings.preferredVideoCodec = "h264";
+
+  const video = {
+    ...data,
+    videoFormats: [
+      { ...format("4k60"), vcodec: "avc1", height: 2160, fps: 60 },
+      { ...format("h264-30"), vcodec: "avc1", height: 1080, fps: 29.97 },
+      { ...format("vp9-60"), vcodec: "vp9", height: 1080, fps: 59.94 },
+    ],
+  };
+
+  expect(createPendingItem(video, true).selectedVideoFormat).toBe("h264-30");
+  settings.quickPreferredFps = 60;
+  expect(createPendingItem(video, true).selectedVideoFormat).toBe("vp9-60");
+  expect(createPendingItem(video).selectedVideoFormat).toBe("4k60");
+  settings.quickPreferredFps = 30;
+  expect(createPendingItem(video, true).selectedVideoFormat).toBe("h264-30");
+
+  settings.quickPreferredFps = 60;
+  video.videoFormats.pop();
+  expect(createPendingItem(video, true).selectedVideoFormat).toBe("h264-30");
+});
