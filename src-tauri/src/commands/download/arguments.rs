@@ -278,10 +278,10 @@ pub(super) fn build_download_args(
     if params.embed_chapters {
         args.push("--embed-chapters".to_string());
     }
-    // SponsorBlock：移除赞助片段
+    // “跳过赞助片段”只移除 sponsor，不剪掉插曲等其他类别。
     if params.sponsorblock_remove {
         args.push("--sponsorblock-remove".to_string());
-        args.push("all".to_string());
+        args.push("sponsor".to_string());
     }
     // 提取音频模式
     if requires_audio_extraction(params) {
