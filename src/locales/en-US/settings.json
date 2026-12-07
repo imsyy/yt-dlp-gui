@@ -118,6 +118,7 @@
     "systemBinaryNotice": "Currently using the system-installed yt-dlp. \"Check Update\" only updates the app-managed copy. Switch the path mode to \"App Only\" for updates to take effect.",
     "showHomeTips": "Show home screen tips",
     "playlistSubfolders": "Download each playlist into its own folder",
+    "autoSelectSubtitles": "Auto-select a subtitle in the app language",
     "startMaximized": "Start with a maximized window",
     "jsRuntime": "JavaScript runtime",
     "jsRuntimeHint": "Deno can be installed in the app. Other runtimes use your system PATH."

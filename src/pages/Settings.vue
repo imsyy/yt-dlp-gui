@@ -221,6 +221,13 @@ watch(
             <span class="info-label">{{ $t("settings.playlistSubfolders") }}</span>
             <n-switch v-model:value="settingStore.playlistSubfolders" />
           </div>
+          <div class="info-row">
+            <span class="info-label">{{ $t("settings.autoSelectSubtitles") }}</span>
+            <n-switch
+              v-model:value="settingStore.autoSelectSubtitles"
+              :aria-label="$t('settings.autoSelectSubtitles')"
+            />
+          </div>
         </div>
         <div class="info-list">
           <div class="info-row">

@@ -118,6 +118,7 @@
     "showTrayIcon": "顯示系統匣圖示",
     "showHomeTips": "顯示首頁提示",
     "playlistSubfolders": "將每個播放清單下載到獨立子目錄",
+    "autoSelectSubtitles": "自動選擇一條與應用程式語言相符的字幕",
     "startMaximized": "啟動時最大化視窗",
     "jsRuntime": "JavaScript 執行環境",
     "jsRuntimeHint": "Deno 可在應用程式內安裝，其他執行環境使用系統 PATH 中的執行檔。"
