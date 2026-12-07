@@ -1,0 +1,14 @@
+{
+  "migration": {
+    "title": "Dati di versione precedente rilevati",
+    "description": "Sono state trovate attività di download e cronologia delle analisi di una versione precedente. Vuoi migrarle alla versione attuale? I vecchi dati nella cache verranno eliminati automaticamente al termine.",
+    "tasksCount": "{n} attività di download",
+    "historyCount": "{n} voci nella cronologia",
+    "migrateNow": "Migra ora",
+    "migratingTasks": "Migrazione delle attività di download…",
+    "migratingHistory": "Migrazione della cronologia delle analisi…",
+    "failed": "Migrazione non riuscita: {message}",
+    "retry": "Riprova",
+    "success": "Migrazione dei dati completata"
+  }
+}

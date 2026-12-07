@@ -34,11 +34,36 @@ export const estimateFileSize = (
   _duration?: number | null,
 ): { size: number; isEstimated: boolean } => resolveFileSize(format);
 
+export type NormalizerTranslator = (key: string, params?: Record<string, unknown>) => string;
+
+export interface FormatNormalizerContext {
+  t?: NormalizerTranslator;
+  locale?: string;
+}
+
+const displayNamesCache = new Map<string, Intl.DisplayNames | null>();
+
+const getLanguageDisplayNames = (locale: string): Intl.DisplayNames | null => {
+  if (displayNamesCache.has(locale)) return displayNamesCache.get(locale) ?? null;
+  let instance: Intl.DisplayNames | null;
+  try {
+    instance = new Intl.DisplayNames([locale], { type: "language" });
+  } catch {
+    instance = null;
+  }
+  displayNamesCache.set(locale, instance);
+  return instance;
+};
+
 /**
  * 格式化分辨率描述
  */
-export const formatResolutionLabel = (height?: number | null, _width?: number | null): string => {
-  if (!height) return "未知清晰度";
+export const formatResolutionLabel = (
+  height?: number | null,
+  _width?: number | null,
+  unknownLabel = "Unknown resolution",
+): string => {
+  if (!height) return unknownLabel;
   if (height >= 4320) return `8K (${height}p)`;
   if (height >= 2160) return `4K (${height}p)`;
   if (height >= 1440) return `2K (${height}p)`;
@@ -57,35 +82,23 @@ export const formatFpsLabel = (fps?: number | null): string => {
   return `${Math.round(fps)}fps`;
 };
 
-/**
- * 常见音轨语言代号转本地化展示
- */
-const LANGUAGE_NAMES: Record<string, string> = {
-  zh: "中文",
-  "zh-hans": "中文(简体)",
-  "zh-hant": "中文(繁体)",
-  "zh-cn": "中文(大陆)",
-  "zh-tw": "中文(台湾)",
-  "zh-hk": "中文(香港)",
-  en: "英语",
-  ja: "日语",
-  ko: "韩语",
-  es: "西班牙语",
-  fr: "法语",
-  de: "德语",
-  ru: "俄语",
-  pt: "葡萄牙语",
-  it: "意大利语",
-  vi: "越南语",
-  th: "泰语",
-  ar: "阿拉伯语",
-  hi: "印地语",
-};
-
-export const formatLanguageLabel = (languageCode?: string): string => {
+export const formatLanguageLabel = (languageCode?: string, locale = "en-US"): string => {
   if (!languageCode) return "";
-  const key = languageCode.toLowerCase().trim();
-  return LANGUAGE_NAMES[key] || LANGUAGE_NAMES[key.split("-")[0]] || languageCode.toUpperCase();
+  const trimmed = languageCode.trim();
+  if (!trimmed || trimmed.toLowerCase() === "und") return "";
+
+  const displayNames = getLanguageDisplayNames(locale);
+  if (displayNames) {
+    try {
+      const resolved = displayNames.of(trimmed);
+      if (resolved && resolved.toLowerCase() !== trimmed.toLowerCase() && resolved !== "root") {
+        return resolved.charAt(0).toLocaleUpperCase(locale) + resolved.slice(1);
+      }
+    } catch {
+      // Fallback to raw uppercase code for non-BCP47 tags from extractors.
+    }
+  }
+  return trimmed.toUpperCase();
 };
 
 /**
@@ -93,19 +106,23 @@ export const formatLanguageLabel = (languageCode?: string): string => {
  */
 export const detectAudioRole = (
   format: VideoFormat,
+  t?: NormalizerTranslator,
 ): { role: "original" | "dubbed" | "descriptive" | "default" | "unknown"; label: string } => {
   const desc = `${format.format_note || ""} ${format.format || ""}`.toLowerCase();
   if (desc.includes("original")) {
-    return { role: "original", label: "原声" };
+    return { role: "original", label: t ? t("detail.audioRole.original") : "Original" };
   }
   if (desc.includes("dubbed") || desc.includes("translated")) {
-    return { role: "dubbed", label: "配音" };
+    return { role: "dubbed", label: t ? t("detail.audioRole.dubbed") : "Dubbed" };
   }
   if (desc.includes("audio description") || desc.includes("descriptive")) {
-    return { role: "descriptive", label: "旁白" };
+    return {
+      role: "descriptive",
+      label: t ? t("detail.audioRole.descriptive") : "Audio Description",
+    };
   }
   if (desc.includes("default")) {
-    return { role: "default", label: "默认" };
+    return { role: "default", label: t ? t("detail.audioRole.default") : "Default" };
   }
   return { role: "unknown", label: "" };
 };
@@ -116,15 +133,23 @@ export const detectAudioRole = (
 export const normalizeVideoFormat = (
   format: VideoFormat,
   duration?: number | null,
+  context?: FormatNormalizerContext,
 ): NormalizedVideoFormat => {
   const { size, isEstimated } = estimateFileSize(format, duration);
   const codecKey = getCodecKey(format.vcodec);
-  const codec = getCodecLabel(format.vcodec);
+  const codec =
+    codecKey === "unknown" && context?.t
+      ? context.t("common.unknown")
+      : getCodecLabel(format.vcodec);
   const height = format.height || 0;
   const width = format.width || 0;
   const fps = format.fps ? Math.round(format.fps) : 0;
   const fpsLabel = formatFpsLabel(fps);
-  const resolutionLabel = formatResolutionLabel(height, width);
+  const resolutionLabel = formatResolutionLabel(
+    height,
+    width,
+    context?.t ? context.t("detail.unknownResolution") : undefined,
+  );
   const dynamicRange = format.dynamic_range || "";
   const container = (format.ext || "mp4").toUpperCase();
   const bitrate = format.vbr || format.tbr || 0;
@@ -157,16 +182,32 @@ export const normalizeVideoFormat = (
 export const normalizeAudioFormat = (
   format: VideoFormat,
   duration?: number | null,
+  context?: FormatNormalizerContext,
 ): NormalizedAudioFormat => {
   const { size, isEstimated } = estimateFileSize(format, duration);
   const codecKey = getCodecKey(format.acodec);
-  const codec = getCodecLabel(format.acodec);
+  const codec =
+    codecKey === "unknown" && context?.t
+      ? context.t("common.unknown")
+      : getCodecLabel(format.acodec);
   const container = (format.ext || "m4a").toUpperCase();
   const channels = format.audio_channels || 2;
-  const channelsLabel = channels === 1 ? "单声道" : channels === 2 ? "立体声" : `${channels}声道`;
+  const t = context?.t;
+  const channelsLabel =
+    channels === 1
+      ? t
+        ? t("detail.audioChannels.mono")
+        : "Mono"
+      : channels === 2
+        ? t
+          ? t("detail.audioChannels.stereo")
+          : "Stereo"
+        : t
+          ? t("detail.audioChannels.multi", { count: channels })
+          : `${channels}ch`;
   const language = format.language || "";
-  const languageLabel = formatLanguageLabel(language);
-  const { role, label: roleLabel } = detectAudioRole(format);
+  const languageLabel = formatLanguageLabel(language, context?.locale);
+  const { role, label: roleLabel } = detectAudioRole(format, t);
   const bitrate = format.abr || format.tbr || 0;
   const bitrateLabel = bitrate > 0 ? `${Math.round(bitrate)} kbps` : "";
   const filesizeLabel =

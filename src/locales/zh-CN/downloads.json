@@ -71,6 +71,7 @@
   "detail": {
     "videoLink": "视频链接",
     "playlist": "播放列表",
+    "playlistPart": "第 {n} P",
     "setDownloadDirFirst": "请先设置下载目录",
     "refreshSuccess": "刷新成功",
     "startDownloadFailed": "启动下载失败",
@@ -78,6 +79,18 @@
     "videoOnly": "仅视频",
     "defaultQuality": "默认画质",
     "unknownVideo": "未知视频",
+    "unknownResolution": "未知清晰度",
+    "audioRole": {
+      "original": "原声",
+      "dubbed": "配音",
+      "descriptive": "旁白",
+      "default": "默认"
+    },
+    "audioChannels": {
+      "mono": "单声道",
+      "stereo": "立体声",
+      "multi": "{count}声道"
+    },
     "end": "结束",
     "estimatedSize": "预估大小:",
     "downloadNow": "立即下载",

@@ -54,6 +54,12 @@ export const localeEntries: LocaleEntry[] = [
     match: (languageCandidate) => languageCandidate.startsWith("hu"),
   },
   {
+    code: "it-IT",
+    flag: "🇮🇹",
+    label: "Italiano",
+    match: (languageCandidate) => languageCandidate.startsWith("it"),
+  },
+  {
     code: "ja-JP",
     flag: "🇯🇵",
     label: "日本語",
@@ -94,6 +100,12 @@ export const localeEntries: LocaleEntry[] = [
     flag: "🇸🇰",
     label: "Slovenčina",
     match: (languageCandidate) => languageCandidate.startsWith("sk"),
+  },
+  {
+    code: "tr-TR",
+    flag: "🇹🇷",
+    label: "Türkçe",
+    match: (languageCandidate) => languageCandidate.startsWith("tr"),
   },
   {
     code: "zh-CN",

@@ -29,6 +29,8 @@
 import {
   zhCN,
   dateZhCN,
+  itIT,
+  dateItIT,
   enUS,
   dateEnUS,
   darkTheme,
@@ -48,9 +50,16 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 const settingStore = useSettingStore();
 const { locale } = useI18n();
 
-// Naive UI 语言：中文用中文，其他一律英文
-const naiveLocale = computed(() => (locale.value.startsWith("zh") ? zhCN : enUS));
-const naiveDateLocale = computed(() => (locale.value.startsWith("zh") ? dateZhCN : dateEnUS));
+const naiveLocale = computed(() => {
+  if (locale.value.startsWith("zh")) return zhCN;
+  if (locale.value.startsWith("it")) return itIT;
+  return enUS;
+});
+const naiveDateLocale = computed(() => {
+  if (locale.value.startsWith("zh")) return dateZhCN;
+  if (locale.value.startsWith("it")) return dateItIT;
+  return dateEnUS;
+});
 
 // 操作系统主题
 const osTheme = useOsTheme();
