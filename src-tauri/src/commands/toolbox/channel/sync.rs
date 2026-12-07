@@ -6,6 +6,7 @@ use super::extract::{
     extract_channel_id, extract_channel_title, extract_published_at, extract_space_author,
     extract_video_thumbnail, now_millis, BILIBILI_USER_AGENT,
 };
+use super::sync_process::{classify_tab_exit, drain_stderr, TabExit};
 use crate::commands::support::{append_cookie_proxy_args, run_ytdlp_json_tracked};
 use crate::db::channels::{
     delete_channel, get_channel, get_channel_existing_video_ids, get_channel_videos_page,
@@ -17,10 +18,11 @@ use crate::platform::process::ProcessRegistry;
 use crate::utils;
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::io::AsyncBufReadExt;
 
@@ -294,7 +296,7 @@ pub async fn channel_sync_start(
 
         // 确定需要拉取的 URL 列表与内容类型标签
         let base_url = clean_channel_url(&channel.url);
-        let sync_targets: Vec<(String, String)> = if channel.platform == "youtube" {
+        let mut sync_targets: VecDeque<(String, String)> = if channel.platform == "youtube" {
             let configured_tabs = tabs.unwrap_or_else(|| {
                 vec![
                     "videos".to_string(),
@@ -302,19 +304,19 @@ pub async fn channel_sync_start(
                     "streams".to_string(),
                 ]
             });
-            let mut targets = Vec::new();
+            let mut targets = VecDeque::new();
             for tab in configured_tabs {
                 let tab_name = tab.trim().to_lowercase();
                 if !tab_name.is_empty() {
-                    targets.push((tab_name.clone(), format!("{}/{}", base_url, tab_name)));
+                    targets.push_back((tab_name.clone(), format!("{}/{}", base_url, tab_name)));
                 }
             }
             if targets.is_empty() {
-                targets.push(("videos".to_string(), format!("{}/videos", base_url)));
+                targets.push_back(("videos".to_string(), format!("{}/videos", base_url)));
             }
             targets
         } else {
-            vec![("video".to_string(), channel.url.clone())]
+            VecDeque::from([("video".to_string(), channel.url.clone())])
         };
 
         // 增量模式下预先加载已存视频 ID 集合
@@ -341,7 +343,16 @@ pub async fn channel_sync_start(
             }
         };
 
-        for (tab_name, target_url) in &sync_targets {
+        // Only look at the root if all three standard YouTube tabs were requested.
+        // A user who intentionally requested only one tab should not get another tab's videos.
+        let allow_root_fallback = channel.platform == "youtube"
+            && ["videos", "shorts", "streams"]
+                .iter()
+                .all(|tab| sync_targets.iter().any(|(name, _)| name == *tab));
+        let mut listed_tab = false;
+        let mut missing_tabs = 0usize;
+        let mut using_root = false;
+        while let Some((tab_name, target_url)) = sync_targets.pop_front() {
             if cancel_flag.load(Ordering::Relaxed) {
                 break;
             }
@@ -423,6 +434,12 @@ pub async fn channel_sync_start(
                 app_handle.state::<ProcessRegistry>().register(&run_id, pid);
             }
 
+            let mut stderr_task = child
+                .stderr
+                .take()
+                .map(|pipe| tokio::spawn(drain_stderr(pipe)));
+            let mut stopped_after_known_entries = false;
+            let tab_start_count = total_synced_count;
             let stdout = child.stdout.take();
             if let Some(stdout) = stdout {
                 let mut reader = tokio::io::BufReader::new(stdout).lines();
@@ -430,7 +447,16 @@ pub async fn channel_sync_start(
                 let mut consecutive_existing_count = 0usize;
                 let mut last_emit_ms = now_millis();
 
-                while let Ok(Some(line)) = reader.next_line().await {
+                loop {
+                    let line = match reader.next_line().await {
+                        Ok(Some(line)) => line,
+                        Ok(None) => break,
+                        Err(error) => {
+                            encountered_error = Some(format!("Failed to read yt-dlp output: {error}"));
+                            let _ = child.kill().await;
+                            break;
+                        }
+                    };
                     if cancel_flag.load(Ordering::Relaxed) {
                         let _ = child.kill().await;
                         break;
@@ -514,6 +540,7 @@ pub async fn channel_sync_start(
                             consecutive_existing_count += 1;
                             // 增量模式下连续命中 5 条已有记录，判定已对齐历史数据，提前中断当前 Tab
                             if consecutive_existing_count >= 5 {
+                                stopped_after_known_entries = true;
                                 let _ = child.kill().await;
                                 break;
                             }
@@ -582,8 +609,52 @@ pub async fn channel_sync_start(
                 }
             }
 
+            let status = child.wait().await;
             app_handle.state::<ProcessRegistry>().take(&run_id);
-            let _ = child.wait().await;
+            let stderr = if let Some(ref mut task) = stderr_task {
+                match tokio::time::timeout(Duration::from_secs(2), &mut *task).await {
+                    Ok(Ok(Ok(stderr))) => stderr,
+                    Ok(_) => String::new(),
+                    Err(_) => {
+                        task.abort();
+                        String::new()
+                    }
+                }
+            } else {
+                String::new()
+            };
+
+            if cancel_flag.load(Ordering::Relaxed) || encountered_error.is_some() {
+                break;
+            }
+            let status = match status {
+                Ok(status) => status,
+                Err(error) => {
+                    encountered_error = Some(format!("Failed to wait for yt-dlp: {error}"));
+                    break;
+                }
+            };
+            let youtube_tab = (channel.platform == "youtube"
+                && !using_root
+                && tab_start_count == total_synced_count)
+                .then_some(tab_name.as_str());
+            match classify_tab_exit(status, &stderr, youtube_tab, stopped_after_known_entries) {
+                TabExit::Completed => listed_tab = true,
+                TabExit::MissingTab => missing_tabs += 1,
+                TabExit::Failed(error) => {
+                    encountered_error = Some(format!("{tab_name}: {error}"));
+                    break;
+                }
+            }
+
+            if sync_targets.is_empty() && !listed_tab && missing_tabs > 0 {
+                if allow_root_fallback && !using_root {
+                    using_root = true;
+                    sync_targets.push_back(("uploads".to_string(), base_url.clone()));
+                } else {
+                    encountered_error = Some("None of the requested YouTube tabs exist".to_string());
+                }
+            }
         }
 
         // 清理当前同步任务状态

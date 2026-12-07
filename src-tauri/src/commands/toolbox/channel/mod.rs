@@ -10,6 +10,7 @@ mod enrich;
 mod extract;
 mod fast;
 mod sync;
+mod sync_process;
 
 pub use enrich::*;
 pub use sync::*;
