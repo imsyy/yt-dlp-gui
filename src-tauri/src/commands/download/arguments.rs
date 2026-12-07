@@ -40,8 +40,16 @@ pub(super) fn requires_ffmpeg(params: &DownloadParams) -> bool {
         || params.end_time.is_some()
 }
 
+fn is_m4a_recode(params: &DownloadParams) -> bool {
+    params.recode_format.as_deref() == Some("m4a")
+}
+
+fn explicitly_extracts_audio(params: &DownloadParams) -> bool {
+    params.extract_audio || is_m4a_recode(params)
+}
+
 fn requires_audio_extraction(params: &DownloadParams) -> bool {
-    params.extract_audio
+    explicitly_extracts_audio(params)
         || (params.download_mode == "audio"
             && params
                 .audio_format
@@ -62,7 +70,7 @@ fn build_format_args(params: &DownloadParams) -> Vec<String> {
         .as_deref()
         .is_some_and(|format| !format.is_empty());
     let has_explicit_format = match params.download_mode.as_str() {
-        _ if params.extract_audio => selected_audio,
+        _ if explicitly_extracts_audio(params) => selected_audio,
         "audio" => selected_audio,
         "video" => selected_video,
         _ => selected_video || selected_audio,
@@ -75,7 +83,7 @@ fn build_format_args(params: &DownloadParams) -> Vec<String> {
         && args.len() == 2
     {
         let fallback = match params.download_mode.as_str() {
-            _ if params.extract_audio => "bestaudio/best",
+            _ if explicitly_extracts_audio(params) => "bestaudio/best",
             "audio" => "bestaudio",
             "video" => "bestvideo/best",
             _ if params.video_format.as_deref().is_none_or(str::is_empty) => "bestaudio/best",
@@ -107,7 +115,7 @@ fn build_format_args(params: &DownloadParams) -> Vec<String> {
     }
     if params.download_mode == "default"
         && !params.no_merge
-        && !params.extract_audio
+        && !explicitly_extracts_audio(params)
         && params.audio_format.as_deref().is_some_and(|value| {
             !value.is_empty() && (value.contains('+') || params.video_has_audio)
         })
@@ -121,7 +129,7 @@ fn build_format_selector_args(params: &DownloadParams) -> Vec<String> {
     // Audio extraction should fetch the chosen audio directly when available.
     // Downloading and merging video first wastes bandwidth and can make FFmpeg
     // extract the video's embedded soundtrack instead of the selected language.
-    if params.extract_audio {
+    if explicitly_extracts_audio(params) {
         let audio = params
             .audio_format
             .as_deref()
@@ -283,31 +291,7 @@ pub(super) fn build_download_args(
         args.push("--sponsorblock-remove".to_string());
         args.push("sponsor".to_string());
     }
-    // 提取音频模式
-    if requires_audio_extraction(params) {
-        args.push("-x".to_string());
-        if let Some(ref fmt) = params.audio_convert_format {
-            if !fmt.is_empty() {
-                args.push("--audio-format".to_string());
-                args.push(fmt.clone());
-            }
-        }
-    }
-    if let Some(ref fmt) = params.recode_format {
-        if !fmt.is_empty() {
-            args.push("--recode-video".to_string());
-            args.push(fmt.clone());
-        }
-    }
-    // 重新混流 / 合并封装格式（无需二次编码，解决 Issue #51, #33, #30）
-    if let Some(ref remux) = params.remux_format {
-        if !remux.is_empty() && remux != "auto" {
-            args.push("--remux-video".to_string());
-            args.push(remux.clone());
-            args.push("--merge-output-format".to_string());
-            args.push(remux.clone());
-        }
-    }
+    append_encoding_args(&mut args, params);
     if let Some(ref rate) = params.limit_rate {
         if !rate.is_empty() {
             args.push("-r".to_string());
@@ -357,6 +341,40 @@ pub(super) fn build_download_args(
     args.push(params.url.clone());
 
     Ok(args)
+}
+
+fn append_encoding_args(args: &mut Vec<String>, params: &DownloadParams) {
+    // An M4A container can also carry video. Use yt-dlp’s audio postprocessor
+    // to guarantee the audio-only AAC output offered by the recode selector.
+    if is_m4a_recode(params) {
+        args.extend(["-x", "--audio-format", "m4a"].map(str::to_string));
+        return;
+    }
+    // 提取音频模式
+    if requires_audio_extraction(params) {
+        args.push("-x".to_string());
+        if let Some(ref fmt) = params.audio_convert_format {
+            if !fmt.is_empty() {
+                args.push("--audio-format".to_string());
+                args.push(fmt.clone());
+            }
+        }
+    }
+    if let Some(ref fmt) = params.recode_format {
+        if !fmt.is_empty() {
+            args.push("--recode-video".to_string());
+            args.push(fmt.clone());
+        }
+    }
+    // 重新混流 / 合并封装格式（无需二次编码，解决 Issue #51, #33, #30）
+    if let Some(ref remux) = params.remux_format {
+        if !remux.is_empty() && remux != "auto" {
+            args.push("--remux-video".to_string());
+            args.push(remux.clone());
+            args.push("--merge-output-format".to_string());
+            args.push(remux.clone());
+        }
+    }
 }
 
 fn append_time_range_args(args: &mut Vec<String>, params: &DownloadParams) {
@@ -637,7 +655,10 @@ mod subtitle_arg_tests {
 
 #[cfg(test)]
 mod ffmpeg_requirement_tests {
-    use super::{build_format_args, requires_audio_extraction, requires_ffmpeg, DownloadParams};
+    use super::{
+        append_encoding_args, build_format_args, requires_audio_extraction, requires_ffmpeg,
+        DownloadParams,
+    };
 
     fn params() -> DownloadParams {
         DownloadParams {
@@ -677,6 +698,23 @@ mod ffmpeg_requirement_tests {
             playlist_items: None,
             live_from_start: false,
         }
+    }
+
+    #[test]
+    fn m4a_recode_selects_audio_and_does_not_run_video_postprocessors() {
+        let mut value = params();
+        value.recode_format = Some("m4a".to_string());
+        value.audio_convert_format = Some("mp3".to_string());
+        value.remux_format = Some("mkv".to_string());
+
+        let mut args = Vec::new();
+        append_encoding_args(&mut args, &value);
+        assert_eq!(args, ["-x", "--audio-format", "m4a"]);
+        assert_eq!(build_format_args(&value), ["-f", "140"]);
+        assert!(requires_ffmpeg(&value));
+
+        value.audio_format = None;
+        assert_eq!(build_format_args(&value), ["-f", "bestaudio/best"]);
     }
 
     #[test]
