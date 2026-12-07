@@ -1,0 +1,15 @@
+{
+  "setup": {
+    "ytdlpTitle": "yt-dlp richiesto",
+    "ytdlpDesc": "yt-dlp è il motore principale di download di questa applicazione e al momento non è installato. Senza di esso non è possibile analizzare né scaricare video.",
+    "ytdlpHint": "Vai su Impostazioni e fai clic sul pulsante di installazione per installare automaticamente yt-dlp. Una volta installato, tutte le funzionalità saranno disponibili.",
+    "denoTitle": "Runtime Deno consigliato",
+    "denoDesc": "YouTube richiede un runtime JavaScript per analizzare le informazioni del video",
+    "denoHint": "Deno è un runtime JavaScript richiesto da yt-dlp per analizzare le informazioni dei video di YouTube. Installandolo si ottiene l'elenco completo dei formati, incluse le opzioni di qualità superiore.",
+    "ffmpegTitle": "FFmpeg richiesto per l'unione",
+    "ffmpegDesc": "I flussi video e audio selezionati non possono essere combinati perché FFmpeg o FFprobe non sono disponibili.",
+    "ffmpegHint": "Vai su Impostazioni per utilizzare un'installazione di sistema o installare il pacchetto FFmpeg gestito dall'app, quindi avvia nuovamente il download.",
+    "goToSettings": "Vai alle Impostazioni",
+    "later": "Più tardi"
+  }
+}

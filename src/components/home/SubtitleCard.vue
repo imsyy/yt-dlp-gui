@@ -1,48 +1,9 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import { formatLanguageLabel } from "@/utils/normalizer";
 import type { VideoInfo } from "@/types";
 
-const { t } = useI18n();
-
-const LANG_NAMES: Record<string, string> = {
-  zh: "中文",
-  "zh-Hans": "中文(简体)",
-  "zh-Hant": "中文(繁体)",
-  "zh-CN": "中文(简体)",
-  "zh-TW": "中文(繁体)",
-  "zh-HK": "中文(香港)",
-  en: "English",
-  "en-US": "English(US)",
-  "en-GB": "English(UK)",
-  ja: "日本語",
-  ko: "한국어",
-  fr: "Français",
-  de: "Deutsch",
-  es: "Español",
-  pt: "Português",
-  ru: "Русский",
-  ar: "العربية",
-  it: "Italiano",
-  nl: "Nederlands",
-  pl: "Polski",
-  tr: "Türkçe",
-  vi: "Tiếng Việt",
-  th: "ไทย",
-  id: "Bahasa Indonesia",
-  ms: "Bahasa Melayu",
-  hi: "हिन्दी",
-  uk: "Українська",
-  cs: "Čeština",
-  sv: "Svenska",
-  da: "Dansk",
-  fi: "Suomi",
-  no: "Norsk",
-  el: "Ελληνικά",
-  he: "עברית",
-  hu: "Magyar",
-  ro: "Română",
-  bg: "Български",
-};
+const { t, locale } = useI18n();
 
 /** 需要过滤的非字幕项 */
 const FILTERED_KEYS = new Set(["live_chat"]);
@@ -70,8 +31,10 @@ const hasLiveChat = computed(
 /** 获取语言显示名称 */
 const getLangLabel = (lang: string, tracks: { name?: string }[]): string => {
   const name = tracks[0]?.name;
-  const mapped = LANG_NAMES[lang];
-  if (name && mapped) return `${mapped} (${name})`;
+  const mapped = formatLanguageLabel(lang, locale?.value);
+  if (name && mapped && mapped.toLowerCase() !== lang.toLowerCase()) {
+    return mapped.toLowerCase() === name.toLowerCase() ? mapped : `${mapped} (${name})`;
+  }
   if (name) return `${name} (${lang})`;
   if (mapped) return mapped;
   return lang;
