@@ -20,7 +20,8 @@
     "saveFailed": "Uloženie sa nepodarilo: {e}",
     "downloadFailed": "Sťahovanie sa nepodarilo: {e}",
     "open": "Otvoriť",
-    "openFolder": "Otvoriť priečinok"
+    "openFolder": "Otvoriť priečinok",
+    "loadMore": "Načítať viac"
   },
   "nav": {
     "home": "Domov",
@@ -41,8 +42,8 @@
     "status": "Stav",
     "source": "Zdroj",
     "activeDownloads": "Sťahovanie {count}",
-    "runningToolTasks": "Úlohy nástroja {count}",
-    "noRunningToolTasks": "Žiadne spustené úlohy nástroja"
+    "runningToolTasks": "Bežiace úlohy {count}",
+    "noRunningToolTasks": "Neexistujú žiadne bežiace úlohy"
   },
   "clipboard": {
     "empty": "Schránka je prázdna",
@@ -96,8 +97,8 @@
     "err_create_dir": "Vytvorenie adresára sa nepodarilo",
     "err_proxy_config": "Chyba konfigurácie proxy",
     "err_create_http_client": "Nepodarilo sa vytvoriť HTTP klienta",
-    "err_download_thumbnail": "Nepodarilo sa stiahnuť miniatúru",
-    "err_read_thumbnail_data": "Nepodarilo sa načítať údaje o miniatúre",
+    "err_download_thumbnail": "Nepodarilo sa stiahnuť náhľad",
+    "err_read_thumbnail_data": "Nepodarilo sa načítať údaje o náhľadoch",
     "err_save_file": "Uloženie súboru sa nepodarilo",
     "err_download_subtitle": "Stiahnutie titulkov sa nepodarilo",
     "err_read_subtitle_data": "Nepodarilo sa načítať údaje titulkov",
@@ -114,14 +115,14 @@
     "dialogTitle": "Chyba",
     "dialogOk": "OK",
     "showDetail": "Zobraziť podrobnosti",
-    "err_tool_already_running": "Pre tento nástroj už beží úloha",
-    "err_channel_already_syncing": "Pre tento kanál už beží úloha synchronizácie alebo kalibrácie",
+    "err_tool_already_running": "Tento nástroj už má spustenú úlohu",
+    "err_channel_already_syncing": "Na tomto kanáli už prebieha úloha synchronizácie alebo kalibrácie",
     "err_enrich_all_chunks_failed": "Všetky požiadavky na kalibráciu zlyhali. Skontrolujte nastavenia siete/proxy a skúste to znova",
-    "err_plugin_layout": "Podporované sú len balíky pluginov vo formáte zip",
+    "err_plugin_layout": "Podporované sú iba balíky pluginov vo formáte zip",
     "err_invalid_plugin_name": "Neplatný názov súboru balíka pluginu",
-    "err_read_plugin": "Čítanie balíka pluginu zlyhalo",
-    "err_save_plugin": "Uloženie balíka pluginu zlyhalo",
-    "err_read_plugin_dir": "Čítanie priečinka pluginov zlyhalo",
-    "err_open_dir": "Otvorenie priečinka zlyhalo"
+    "err_read_plugin": "Nepodarilo sa načítať balík pluginu",
+    "err_save_plugin": "Uloženie balíka pluginu sa nepodarilo",
+    "err_read_plugin_dir": "Nepodarilo sa načítať adresár s pluginmi",
+    "err_open_dir": "Nepodarilo sa otvoriť adresár"
   }
 }
