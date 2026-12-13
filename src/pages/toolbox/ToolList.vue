@@ -8,6 +8,7 @@ import IconMdiCommentTextMultipleOutline from "~icons/mdi/comment-text-multiple-
 import IconMdiAccountBoxMultipleOutline from "~icons/mdi/account-box-multiple-outline";
 import IconMdiPuzzleOutline from "~icons/mdi/puzzle-outline";
 import IconMdiOpenInApp from "~icons/mdi/open-in-app";
+import IconMdiMovieCogOutline from "~icons/mdi/movie-cog-outline";
 import { useI18n } from "vue-i18n";
 
 useI18n();
@@ -73,6 +74,14 @@ const tools: ToolItem[] = [
     titleKey: "toolbox.commentsTitle",
     descKey: "toolbox.commentsDesc",
     tagKey: "toolbox.youtubeOnly",
+  },
+  {
+    key: "compress",
+    icon: IconMdiMovieCogOutline,
+    color: "#f97316",
+    bg: "rgba(249,115,22,0.1)",
+    titleKey: "toolbox.compressTitle",
+    descKey: "toolbox.compressDesc",
   },
   {
     key: "plugins",

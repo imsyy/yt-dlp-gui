@@ -123,6 +123,14 @@
     "err_read_plugin": "读取插件包失败",
     "err_save_plugin": "保存插件包失败",
     "err_read_plugin_dir": "读取插件目录失败",
-    "err_open_dir": "打开目录失败"
+    "err_open_dir": "打开目录失败",
+    "err_ffmpeg_not_installed": "FFmpeg 未安装，请先在设置中下载",
+    "err_input_file_not_found": "输入视频文件不存在",
+    "err_output_path_required": "请指定输出文件路径",
+    "err_same_input_output_path": "输出路径不能与输入文件相同",
+    "err_run_ffmpeg": "运行 FFmpeg 失败",
+    "err_run_ffprobe": "运行 FFprobe 失败",
+    "err_ffprobe_failed": "解析视频元数据失败",
+    "err_ffmpeg_failed": "FFmpeg 处理失败"
   }
 }

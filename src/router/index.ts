@@ -72,6 +72,11 @@ const router = createRouter({
           name: "toolbox-browser-extension",
           component: () => import("@/pages/toolbox/BrowserExtension.vue"),
         },
+        {
+          path: "compress",
+          name: "toolbox-compress",
+          component: () => import("@/pages/toolbox/VideoCompress.vue"),
+        },
       ],
     },
     {

@@ -1,8 +1,8 @@
 //! 工具箱统一后台任务入口：状态与结果读取分离。
 
 use super::{
-    fetch_live_chat, tool_fetch_chapters, tool_fetch_comments, tool_fetch_subtitles,
-    tool_fetch_thumbnails,
+    fetch_live_chat, tool_compress_video, tool_fetch_chapters, tool_fetch_comments,
+    tool_fetch_subtitles, tool_fetch_thumbnails,
 };
 use crate::db::{self, tool_tasks};
 use crate::platform::process::{self, ProcessRegistry};
@@ -132,6 +132,7 @@ async fn run_tool(
             )
             .await?
         }
+        "compress" => tool_compress_video(app, run_id, url, params).await?,
         _ => return Err("err_unknown_tool".into()),
     };
     let total = result_total(tool_id, &value);

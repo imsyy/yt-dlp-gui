@@ -424,3 +424,35 @@ export interface ChannelEnrichProgressPayload {
   fixed: number;
   message?: string | null;
 }
+
+export interface MediaProbeInfo {
+  path: string;
+  fileSize: number;
+  duration: number | null;
+  width: number | null;
+  height: number | null;
+  fps: number | null;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  hasAudio: boolean;
+  bitRate: number | null;
+}
+
+export interface VideoCompressResult {
+  inputPath: string;
+  outputPath: string;
+  inputSize: number;
+  outputSize: number;
+  duration: number | null;
+  elapsedMs: number;
+}
+
+export interface HwAccelOption {
+  id: "nvenc" | "qsv" | "amf" | "videotoolbox";
+  label: string;
+}
+
+export interface AvailableVideoEncoders {
+  hwAccels: HwAccelOption[];
+  encoders: string[];
+}

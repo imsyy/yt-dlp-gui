@@ -98,6 +98,28 @@ pub fn finish_state(
     get_state(db, tool_id)
 }
 
+/// 更新阶段与进度。仅在状态仍为 running 时生效，否则返回 None（与 `finish_state` 同语义）。
+pub fn update_running_progress(
+    db: &DatabaseState,
+    tool_id: &str,
+    run_id: &str,
+    stage: Option<&str>,
+    progress: Option<f64>,
+) -> Result<Option<ToolTaskStateRecord>, String> {
+    let conn = db.conn.lock().map_err(|error| error.to_string())?;
+    let affected = conn
+        .execute(
+            "UPDATE tool_task_states SET stage = COALESCE(?3, stage), progress = COALESCE(?4, progress), updated_at = ?5 WHERE tool_id = ?1 AND run_id = ?2 AND status = 'running'",
+            params![tool_id, run_id, stage, progress, now_millis()],
+        )
+        .map_err(|error| error.to_string())?;
+    drop(conn);
+    if affected == 0 {
+        return Ok(None);
+    }
+    get_state(db, tool_id)
+}
+
 /// 更新阶段。仅在状态仍为 running 时生效，否则返回 None（与 `finish_state` 同语义）。
 pub fn update_running_stage(
     db: &DatabaseState,

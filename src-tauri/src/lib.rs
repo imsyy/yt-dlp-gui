@@ -129,6 +129,8 @@ pub fn run() {
             commands::tool_get_running_tasks,
             commands::tool_cancel_task,
             commands::tool_get_result,
+            commands::tool_probe_media,
+            commands::tool_get_video_encoders,
             commands::channel_add,
             commands::channel_list,
             commands::channel_get,

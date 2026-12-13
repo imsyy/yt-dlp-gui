@@ -123,6 +123,14 @@
     "err_read_plugin": "Failed to read plugin package",
     "err_save_plugin": "Failed to save plugin package",
     "err_read_plugin_dir": "Failed to read plugin directory",
-    "err_open_dir": "Failed to open directory"
+    "err_open_dir": "Failed to open directory",
+    "err_ffmpeg_not_installed": "FFmpeg is not installed. Please download it in Settings",
+    "err_input_file_not_found": "Input video file does not exist",
+    "err_output_path_required": "Please specify an output file path",
+    "err_same_input_output_path": "Output path cannot be the same as input file",
+    "err_run_ffmpeg": "Failed to run FFmpeg",
+    "err_run_ffprobe": "Failed to run FFprobe",
+    "err_ffprobe_failed": "Failed to probe video metadata",
+    "err_ffmpeg_failed": "FFmpeg processing failed"
   }
 }

@@ -152,6 +152,7 @@ const toolTaskMeta: Record<string, { labelKey: string; route: string }> = {
   livechat: { labelKey: "toolbox.livechatTitle", route: "toolbox-livechat" },
   chapters: { labelKey: "toolbox.chaptersTitle", route: "toolbox-chapters" },
   comments: { labelKey: "toolbox.commentsTitle", route: "toolbox-comments" },
+  compress: { labelKey: "toolbox.compressTitle", route: "toolbox-compress" },
 };
 
 const toolTaskLabel = (toolId: string) => t(toolTaskMeta[toolId]?.labelKey ?? "common.unknown");
