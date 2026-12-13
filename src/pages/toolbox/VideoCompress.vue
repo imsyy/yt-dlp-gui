@@ -119,10 +119,7 @@ const codecFamilyOptions = computed(() => {
   if (container.value === "webm") {
     return [{ label: "VP9 (libvpx-vp9)", value: "vp9" }];
   }
-  const suffix =
-    hwAccel.value === "none"
-      ? ""
-      : ` · ${hwAccel.value.toUpperCase()}`;
+  const suffix = hwAccel.value === "none" ? "" : ` · ${hwAccel.value.toUpperCase()}`;
   return [
     {
       label: hwAccel.value === "none" ? "H.264 (libx264)" : `H.264${suffix}`,
@@ -442,7 +439,13 @@ watch(
             readonly
             style="flex: 1"
           />
-          <n-button strong secondary :disabled="loading" :loading="probing" @click="handleSelectInput">
+          <n-button
+            strong
+            secondary
+            :disabled="loading"
+            :loading="probing"
+            @click="handleSelectInput"
+          >
             <template #icon>
               <n-icon><icon-mdi-folder-open-outline /></n-icon>
             </template>
@@ -457,15 +460,13 @@ watch(
           <n-tag v-if="probeInfo.width && probeInfo.height" size="small" :bordered="false">
             {{ probeInfo.width }}×{{ probeInfo.height }}
           </n-tag>
-          <n-tag v-if="probeInfo.fps" size="small" :bordered="false">
-            {{ probeInfo.fps }} fps
-          </n-tag>
+          <n-tag v-if="probeInfo.fps" size="small" :bordered="false">{{ probeInfo.fps }} fps</n-tag>
           <n-tag v-if="probeInfo.duration" size="small" :bordered="false">
             {{ formatDuration(probeInfo.duration) }}
           </n-tag>
           <n-tag v-if="probeInfo.videoCodec" size="small" :bordered="false">
             {{ probeInfo.videoCodec }}
-            <template v-if="probeInfo.audioCodec"> / {{ probeInfo.audioCodec }}</template>
+            <template v-if="probeInfo.audioCodec">/ {{ probeInfo.audioCodec }}</template>
           </n-tag>
         </n-flex>
       </n-flex>
@@ -525,7 +526,9 @@ watch(
 
           <n-gi span="2 s:1">
             <n-flex vertical :size="4">
-              <n-text depth="3" style="font-size: 12px">{{ $t("toolbox.compressVideoCodec") }}</n-text>
+              <n-text depth="3" style="font-size: 12px">
+                {{ $t("toolbox.compressVideoCodec") }}
+              </n-text>
               <n-select
                 v-model:value="codecFamily"
                 :disabled="loading"
@@ -537,7 +540,9 @@ watch(
 
           <n-gi span="2 s:1">
             <n-flex vertical :size="4">
-              <n-text depth="3" style="font-size: 12px">{{ $t("toolbox.compressResolution") }}</n-text>
+              <n-text depth="3" style="font-size: 12px">
+                {{ $t("toolbox.compressResolution") }}
+              </n-text>
               <n-select
                 v-model:value="resolution"
                 :disabled="loading"
@@ -554,7 +559,9 @@ watch(
 
           <n-gi span="2 s:1">
             <n-flex vertical :size="4">
-              <n-text depth="3" style="font-size: 12px">{{ $t("toolbox.compressEncodePreset") }}</n-text>
+              <n-text depth="3" style="font-size: 12px">
+                {{ $t("toolbox.compressEncodePreset") }}
+              </n-text>
               <n-select
                 v-model:value="encodePreset"
                 :disabled="loading || !supportsPreset"
@@ -571,7 +578,9 @@ watch(
 
           <n-gi span="2 s:1">
             <n-flex vertical :size="4">
-              <n-text depth="3" style="font-size: 12px">{{ $t("toolbox.compressAudioMode") }}</n-text>
+              <n-text depth="3" style="font-size: 12px">
+                {{ $t("toolbox.compressAudioMode") }}
+              </n-text>
               <n-select
                 v-model:value="audioMode"
                 :disabled="loading"
@@ -795,11 +804,7 @@ watch(
     </n-card>
 
     <!-- 压制完成结果卡片 -->
-    <n-card
-      v-if="taskResult && !loading"
-      size="small"
-      :title="$t('toolbox.compressResultTitle')"
-    >
+    <n-card v-if="taskResult && !loading" size="small" :title="$t('toolbox.compressResultTitle')">
       <template #header-extra>
         <n-flex :size="8">
           <n-button size="small" secondary @click="handleOpenFile">
