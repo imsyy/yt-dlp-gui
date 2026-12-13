@@ -172,6 +172,7 @@ pub(super) fn build_compress_args(
     input_path: &str,
     opts: &CompressOptions,
     has_audio: bool,
+    output_path: &str,
 ) -> Vec<String> {
     let mut args = vec!["-y".to_string(), "-i".to_string(), input_path.to_string()];
 
@@ -325,7 +326,7 @@ pub(super) fn build_compress_args(
     }
 
     args.extend(opts.extra_args.clone());
-    args.push(opts.output_path.clone());
+    args.push(output_path.to_owned());
     args
 }
 
@@ -341,6 +342,18 @@ fn paths_match(a: &str, b: &str) -> bool {
     return a == b;
 }
 
+fn publish_compressed_video(
+    temporary: tempfile::TempPath,
+    destination: &Path,
+) -> Result<(), String> {
+    temporary
+        .persist_noclobber(destination)
+        .map_err(|err| match err.error.kind() {
+            std::io::ErrorKind::AlreadyExists => "err_compress_output_exists".to_owned(),
+            _ => format!("err_save_compressed_video:{}", err.error),
+        })
+}
+
 pub(super) async fn tool_compress_video(
     app: &AppHandle,
     run_id: &str,
@@ -353,35 +366,67 @@ pub(super) async fn tool_compress_video(
         return Err("err_same_input_output_path".into());
     }
 
-    if let Some(parent) = Path::new(&opts.output_path).parent() {
-        if !parent.as_os_str().is_empty() {
-            tokio::fs::create_dir_all(parent)
-                .await
-                .map_err(|e| format!("err_create_dir:{}", e))?;
-        }
+    let destination = std::path::absolute(&opts.output_path)
+        .map_err(|e| format!("err_save_compressed_video:{e}"))?;
+    let parent = destination
+        .parent()
+        .ok_or_else(|| "err_output_path_required".to_string())?;
+    match tokio::fs::symlink_metadata(&destination).await {
+        Ok(_) => return Err("err_compress_output_exists".into()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("err_save_compressed_video:{e}")),
     }
 
     let probe = probe_media(app, trimmed_input).await?;
     let db = app.state::<db::DatabaseState>();
-    if let Ok(Some(state)) =
-        tool_tasks::update_running_progress(&db, "compress", run_id, Some("compressing"), Some(0.0))
-    {
-        let _ = app.emit("tool-task-state-changed", state);
-    }
+    let Some(state) = tool_tasks::update_running_progress(
+        &db,
+        "compress",
+        run_id,
+        Some("compressing"),
+        Some(0.0),
+    )?
+    else {
+        return Err("err_tool_cancelled".into());
+    };
+    let _ = app.emit("tool-task-state-changed", state);
 
-    let args = build_compress_args(trimmed_input, &opts, probe.has_audio);
-    let started = Instant::now();
-    if let Err(err) = run_ffmpeg_with_progress(app, "compress", run_id, args, probe.duration).await
-    {
-        // 任务失败或被用户取消时清理未完成的目标文件
-        let _ = tokio::fs::remove_file(&opts.output_path).await;
-        return Err(err);
-    }
-
-    let output_size = tokio::fs::metadata(&opts.output_path)
+    tokio::fs::create_dir_all(parent)
         .await
-        .map(|m| m.len())
-        .unwrap_or(0);
+        .map_err(|e| format!("err_create_dir:{e}"))?;
+    let suffix = destination
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(|extension| format!(".{extension}"))
+        .unwrap_or_default();
+    // Only the staging file belongs to this run; never clean up the destination.
+    let temporary = tempfile::Builder::new()
+        .prefix(".yt-dlp-compress-")
+        .suffix(&suffix)
+        .tempfile_in(parent)
+        .map_err(|e| format!("err_save_compressed_video:{e}"))?
+        .into_temp_path();
+
+    let temporary_path = temporary
+        .to_str()
+        .ok_or_else(|| "err_output_path_required".to_string())?;
+    let args = build_compress_args(trimmed_input, &opts, probe.has_audio, temporary_path);
+    let started = Instant::now();
+    run_ffmpeg_with_progress(app, "compress", run_id, args, probe.duration).await?;
+
+    let output_size = tokio::fs::metadata(&temporary)
+        .await
+        .map_err(|e| format!("err_save_compressed_video:{e}"))?
+        .len();
+    if output_size == 0 {
+        return Err("err_save_compressed_video".into());
+    }
+    if !tool_tasks::get_state(&db, "compress")?
+        .is_some_and(|state| state.run_id == run_id && state.status == "running")
+    {
+        return Err("err_tool_cancelled".into());
+    }
+    publish_compressed_video(temporary, &destination)?;
 
     let result = VideoCompressResult {
         input_path: trimmed_input.to_owned(),
@@ -419,10 +464,38 @@ mod tests {
     }
 
     #[test]
+    fn test_publish_compressed_video_preserves_existing_destination() {
+        let dir = tempfile::tempdir().unwrap();
+        let destination = dir.path().join("out.mp4");
+        let temporary = tempfile::NamedTempFile::new_in(dir.path())
+            .unwrap()
+            .into_temp_path();
+        let temporary_path = temporary.to_path_buf();
+        std::fs::write(&temporary, b"new export").unwrap();
+        std::fs::write(&destination, b"existing export").unwrap();
+
+        assert_eq!(
+            publish_compressed_video(temporary, &destination),
+            Err("err_compress_output_exists".into())
+        );
+        assert_eq!(std::fs::read(&destination).unwrap(), b"existing export");
+        assert!(!temporary_path.exists());
+        let fresh = tempfile::NamedTempFile::new_in(dir.path())
+            .unwrap()
+            .into_temp_path();
+        let fresh_path = fresh.to_path_buf();
+        std::fs::write(&fresh, b"new export").unwrap();
+        let new_destination = dir.path().join("fresh.mp4");
+        publish_compressed_video(fresh, &new_destination).unwrap();
+        assert_eq!(std::fs::read(&new_destination).unwrap(), b"new export");
+        assert!(!fresh_path.exists());
+    }
+
+    #[test]
     fn test_build_compress_args_mp4_720p() {
         let mut opts = base_opts();
         opts.resolution = "720p".into();
-        let args = build_compress_args("in.mp4", &opts, true);
+        let args = build_compress_args("in.mp4", &opts, true, &opts.output_path);
         assert!(args.contains(&"libx264".to_string()));
         assert!(args.contains(&"23".to_string()));
         assert!(args.contains(&"+faststart".to_string()));
@@ -442,7 +515,7 @@ mod tests {
         opts.preset = "slow".into();
         opts.audio_mode = "flac".into();
 
-        let args = build_compress_args("in.mp4", &opts, true);
+        let args = build_compress_args("in.mp4", &opts, true, &opts.output_path);
         assert!(args.contains(&"hevc_nvenc".to_string()));
         assert!(args.contains(&"4000k".to_string()));
         assert!(args.contains(&"6000k".to_string()));
@@ -462,7 +535,7 @@ mod tests {
         opts.crf = 26;
         opts.preset = "fast".into();
 
-        let args = build_compress_args("in.mp4", &opts, false);
+        let args = build_compress_args("in.mp4", &opts, false, &opts.output_path);
         assert!(args.contains(&"-an".to_string()));
         assert!(!args.contains(&"+faststart".to_string()));
     }
