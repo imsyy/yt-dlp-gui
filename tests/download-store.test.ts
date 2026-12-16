@@ -260,22 +260,45 @@ test("a startup rejection cannot turn a cancelled task back into an error", asyn
 test("retries are deduplicated and cancellation during their persistence prevents startup", async () => {
   const store = await readyStore();
   store.tasks.push(createTask("failed", "error"));
-  const deleting = deferred();
+  const saving = deferred();
   vi.mocked(invoke).mockImplementation(async (command) => {
-    if (command === "db_delete_task") await deleting.promise;
+    if (command === "db_replace_task") await saving.promise;
   });
   const retrying = store.retryTask("failed");
-  const replacementId = store.tasks[0].id;
-  await store.retryTask("failed");
-  const cancelling = store.cancelTask(replacementId);
-  await store.retryTask(replacementId);
+  const cancelling = store.cancelTask("failed");
+  expect(await store.retryTask("failed")).toBe(false);
+  expect(store.tasks[0].id).toBe("failed");
   expect(
-    vi.mocked(invoke).mock.calls.filter(([command]) => command === "db_delete_task"),
+    vi.mocked(invoke).mock.calls.filter(([command]) => command === "db_replace_task"),
   ).toHaveLength(1);
-  deleting.resolve();
+  saving.resolve();
   await Promise.all([retrying, cancelling]);
   expect(store.tasks).toHaveLength(1);
   expect(store.tasks[0].status).toBe("cancelled");
+  expect(starts()).toHaveLength(0);
+});
+
+test("clearing a failed task during retry deletes the committed replacement without starting it", async () => {
+  const store = await readyStore();
+  store.tasks.push({ ...createTask("failed", "error"), outputFile: "/downloads/video.mp4" });
+  const saving = deferred();
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "db_replace_task") await saving.promise;
+  });
+  const retrying = store.retryTask("failed");
+  const clearing = store.clearFailed();
+  expect(invoke).not.toHaveBeenCalledWith("db_delete_tasks", expect.anything());
+  saving.resolve();
+  await Promise.all([retrying, clearing]);
+  const payload = vi
+    .mocked(invoke)
+    .mock.calls.find(([command]) => command === "db_replace_task")?.[1];
+  const newId = (payload as { task: DownloadTask }).task.id;
+  expect(invoke).toHaveBeenCalledWith("db_delete_tasks", { ids: [newId] });
+  expect(invoke).toHaveBeenCalledWith("clean_task_residual_files", {
+    knownPaths: ["/downloads/video.mp4"],
+  });
+  expect(store.tasks).toHaveLength(0);
   expect(starts()).toHaveLength(0);
 });
 
@@ -389,14 +412,14 @@ test("edited retries persist the complete task configuration before starting", a
   };
   const saving = deferred();
   vi.mocked(invoke).mockImplementation(async (command) => {
-    if (command === "db_upsert_task") await saving.promise;
+    if (command === "db_replace_task") await saving.promise;
   });
   const retrying = store.retryTask("edit", edited);
   await vi.waitFor(() =>
-    expect(invoke).toHaveBeenCalledWith(
-      "db_upsert_task",
-      expect.objectContaining({ task: expect.objectContaining({ params: edited }) }),
-    ),
+    expect(invoke).toHaveBeenCalledWith("db_replace_task", {
+      oldId: "edit",
+      task: expect.objectContaining({ params: edited }),
+    }),
   );
   expect(starts()).toHaveLength(0);
   edited.subtitles.push("sub:fr");
@@ -421,6 +444,37 @@ test("edited retries persist the complete task configuration before starting", a
       customArgs: "--sleep-requests 2",
     }),
   });
+});
+
+test("failed retry persistence leaves the original task and diagnostics intact", async () => {
+  const store = await readyStore();
+  const original = {
+    ...createTask("failed", "error"),
+    error: "original error",
+    logs: ["original diagnostic"],
+  };
+  store.tasks.push(original);
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "db_replace_task" || command === "db_upsert_task") {
+      throw new Error("disk full");
+    }
+  });
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await store.retryTask(original.id)).toBe(false);
+    expect(store.tasks).toEqual([
+      expect.objectContaining({
+        id: "failed",
+        status: "error",
+        error: "original error",
+        logs: ["original diagnostic"],
+      }),
+    ]);
+    expect(invoke).not.toHaveBeenCalledWith("db_delete_task", expect.anything());
+    expect(starts()).toHaveLength(0);
+  } finally {
+    consoleError.mockRestore();
+  }
 });
 
 test("edited retries cannot replace parameters of an active task", async () => {

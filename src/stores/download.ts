@@ -41,7 +41,7 @@ export const useDownloadStore = defineStore("download", () => {
   const startingIds = reactive(new Set<string>());
   const cancellingIds = reactive(new Set<string>());
   const cancellations = new Map<string, Promise<void>>();
-  const retryingTasks = new Set<DownloadTask>();
+  const retryingTasks = new Map<string, { cancel: boolean; done: Promise<void> }>();
   let scheduling: Promise<void> | undefined;
   let scheduleRequested = false;
 
@@ -394,6 +394,11 @@ export const useDownloadStore = defineStore("download", () => {
    * @returns 取消流程 Promise
    */
   const cancelTask = (id: string): Promise<void> => {
+    const retry = retryingTasks.get(id);
+    if (retry) {
+      retry.cancel = true;
+      return retry.done.catch(() => {});
+    }
     const existing = cancellations.get(id);
     if (existing) return existing;
     const task = tasks.value.find((t) => t.id === id);
@@ -446,22 +451,31 @@ export const useDownloadStore = defineStore("download", () => {
     if (
       !task ||
       (task.status !== "error" && task.status !== "cancelled") ||
-      retryingTasks.has(task) ||
+      retryingTasks.has(id) ||
       pendingTaskIds.has(id) ||
       cancellations.has(id)
     ) {
       return false;
     }
-    retryingTasks.add(task);
-
     const newId = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const oldId = task.id;
-    pendingTaskIds.add(newId);
-    task.id = newId;
     const params = normalizeTaskParams(editedParams ?? task.params);
-    task.params = { ...params, subtitles: [...params.subtitles] };
+    const replacement: DownloadTask = {
+      ...task,
+      id: newId,
+      params: { ...params, subtitles: [...params.subtitles] },
+      status: "queued",
+      percent: 0,
+      speed: "",
+      eta: "",
+      downloaded: "",
+      total: "",
+      logs: [],
+      error: undefined,
+      outputFile: undefined,
+      fileSizeBytes: undefined,
+    };
     if (editedParams) {
-      task.formatLabel = i18n.global.t(
+      replacement.formatLabel = i18n.global.t(
         params.downloadMode === "audio"
           ? "detail.audioOnly"
           : params.downloadMode === "video"
@@ -469,33 +483,27 @@ export const useDownloadStore = defineStore("download", () => {
             : "detail.defaultQuality",
       );
     }
-    task.status = "queued";
-    task.percent = 0;
-    task.speed = "";
-    task.eta = "";
-    task.downloaded = "";
-    task.total = "";
-    task.logs = [];
-    task.error = undefined;
-    task.outputFile = undefined;
-    task.fileSizeBytes = undefined;
 
+    pendingTaskIds.add(newId);
+    const retry: { cancel: boolean; done: Promise<void> } = {
+      cancel: false,
+      done: Promise.resolve().then(async () => {
+        // Drain older writes so they cannot recreate the former task after replacement.
+        await pendingWrites.get(id);
+        await invoke("db_replace_task", { oldId: id, task: replacement });
+        Object.assign(task, replacement);
+        if (retry.cancel) await cancelTask(newId);
+      }),
+    };
+    retryingTasks.set(id, retry);
     try {
-      // Drain older writes before deleting the former ID, so they cannot recreate it.
-      await pendingWrites.get(oldId);
-      try {
-        await invoke("db_delete_task", { id: oldId });
-      } catch {
-        // 旧行可能已不存在，继续。
-      }
-      if (!tasks.value.includes(task)) return false;
-      if (!(await persistTask(task)) && task.status === "queued") {
-        task.status = "error";
-        task.error = i18n.global.t("downloads.startFailed");
-      }
+      await retry.done;
+    } catch (error) {
+      console.error("保存重试任务失败:", error);
+      return false;
     } finally {
       pendingTaskIds.delete(newId);
-      retryingTasks.delete(task);
+      retryingTasks.delete(id);
     }
     await tryStartNext();
     const current = tasks.value.find((candidate) => candidate.id === newId);
@@ -556,7 +564,9 @@ export const useDownloadStore = defineStore("download", () => {
    * @param id 任务 ID
    */
   const removeTask = async (id: string): Promise<void> => {
+    const task = tasks.value.find((taskItem) => taskItem.id === id);
     await cancelTask(id);
+    id = task?.id ?? id;
     const idx = tasks.value.findIndex((taskItem) => taskItem.id === id);
     if (idx !== -1) tasks.value.splice(idx, 1);
     await pendingWrites.get(id);
@@ -572,8 +582,11 @@ export const useDownloadStore = defineStore("download", () => {
     cleanResiduals: boolean,
   ): Promise<void> => {
     const targets = tasks.value.filter((task) => statuses.includes(task.status));
+    const hasRetry = targets.some((task) => retryingTasks.has(task.id));
+    const residuals = cleanResiduals ? targets.map((task) => ({ ...task })) : [];
+    const cancelling = targets.map((task) => cancelTask(task.id));
+    if (hasRetry) await Promise.all(cancelling);
     const ids = targets.map((task) => task.id);
-    const cancelling = ids.map((id) => cancelTask(id));
     tasks.value = tasks.value.filter((task) => !ids.includes(task.id));
     // Pending cancellation and persistence must finish before deletion, or an
     // older upsert can recreate a row the user has just cleared.
@@ -581,7 +594,7 @@ export const useDownloadStore = defineStore("download", () => {
     await Promise.all(ids.map((id) => pendingWrites.get(id)));
     if (ids.length > 0) {
       await invoke("db_delete_tasks", { ids }).catch(() => {});
-      if (cleanResiduals) await cleanMultipleTasksResiduals(targets);
+      if (cleanResiduals) await cleanMultipleTasksResiduals(residuals);
     }
   };
 
