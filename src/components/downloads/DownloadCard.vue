@@ -6,7 +6,6 @@ import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { useDownloadStore } from "@/stores/download";
 import { useI18n } from "vue-i18n";
 import { formatError } from "@/utils/format";
-import { cleanTaskResiduals } from "@/utils/taskFiles";
 import { useThumbnail } from "@/composables/useThumbnail";
 import type { DownloadTask } from "@/types";
 
@@ -236,17 +235,10 @@ const handleRetry = () => {
 
 const deleteFileChecked = ref(false);
 
-/** 从列表中移除任务记录（已完成可删除输出文件，失败或已取消可清理残留临时文件） */
+/** 从列表中移除任务记录（仅已完成的任务可显式删除输出文件） */
 const handleRemove = () => {
   deleteFileChecked.value = false;
-  const isFinished = isCompleted.value;
-  const hasOutputFile = isFinished && !!props.task.outputFile;
-  const isInterrupted = props.task.status === "cancelled" || props.task.status === "error";
-
-  // 失败或已取消任务默认勾选清理残留文件
-  if (isInterrupted) {
-    deleteFileChecked.value = true;
-  }
+  const hasOutputFile = isCompleted.value && !!props.task.outputFile;
 
   window.$dialog.warning({
     title: t("downloads.removeTask"),
@@ -264,18 +256,7 @@ const handleRemove = () => {
               },
               { default: () => t("downloads.alsoDeleteFiles") },
             )
-          : isInterrupted
-            ? h(
-                NCheckbox,
-                {
-                  checked: deleteFileChecked.value,
-                  "onUpdate:checked": (value: boolean) => {
-                    deleteFileChecked.value = value;
-                  },
-                },
-                { default: () => t("downloads.alsoDeleteResidualFiles") },
-              )
-            : null,
+          : null,
       ]),
     positiveText: t("common.remove"),
     negativeText: t("common.cancel"),
@@ -285,12 +266,6 @@ const handleRemove = () => {
           await invoke("delete_file", { path: props.task.outputFile });
         } catch {
           // 忽略文件删除失败
-        }
-      } else if (isInterrupted && deleteFileChecked.value) {
-        try {
-          await cleanTaskResiduals(props.task);
-        } catch {
-          // 忽略清理失败
         }
       }
       downloadStore.removeTask(props.task.id);

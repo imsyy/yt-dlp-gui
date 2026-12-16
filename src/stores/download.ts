@@ -10,7 +10,6 @@ import {
 import type { DownloadTask, DownloadTaskParams } from "@/types";
 import { useSettingStore } from "@/stores/setting";
 import { formatFileSize } from "@/utils/format";
-import { cleanMultipleTasksResiduals } from "@/utils/taskFiles";
 import { normalizeTaskParams } from "@/utils/taskParams";
 import { pushTaskLog, trimTaskLogs } from "@/utils/logs";
 import i18n from "@/locales";
@@ -577,13 +576,9 @@ export const useDownloadStore = defineStore("download", () => {
     }
   };
 
-  const clearTasks = async (
-    statuses: DownloadTask["status"][],
-    cleanResiduals: boolean,
-  ): Promise<void> => {
+  const clearTasks = async (statuses: DownloadTask["status"][]): Promise<void> => {
     const targets = tasks.value.filter((task) => statuses.includes(task.status));
     const hasRetry = targets.some((task) => retryingTasks.has(task.id));
-    const residuals = cleanResiduals ? targets.map((task) => ({ ...task })) : [];
     const cancelling = targets.map((task) => cancelTask(task.id));
     if (hasRetry) await Promise.all(cancelling);
     const ids = targets.map((task) => task.id);
@@ -594,35 +589,34 @@ export const useDownloadStore = defineStore("download", () => {
     await Promise.all(ids.map((id) => pendingWrites.get(id)));
     if (ids.length > 0) {
       await invoke("db_delete_tasks", { ids }).catch(() => {});
-      if (cleanResiduals) await cleanMultipleTasksResiduals(residuals);
     }
   };
 
   /**
    * 仅清空所有已成功完成的任务
    */
-  const clearCompleted = (): Promise<void> => clearTasks(["completed"], false);
+  const clearCompleted = (): Promise<void> => clearTasks(["completed"]);
 
   /**
-   * 仅清空已取消的任务（同时清理磁盘残留临时未合并文件）
+   * 仅清空已取消的任务
    *
    * @returns 清理流程 Promise
    */
-  const clearCancelled = (): Promise<void> => clearTasks(["cancelled"], true);
+  const clearCancelled = (): Promise<void> => clearTasks(["cancelled"]);
 
   /**
-   * 仅清空下载失败的任务（同时清理磁盘残留临时未合并文件）
+   * 仅清空下载失败的任务
    *
    * @returns 清理流程 Promise
    */
-  const clearFailed = (): Promise<void> => clearTasks(["error"], true);
+  const clearFailed = (): Promise<void> => clearTasks(["error"]);
 
   /**
-   * 仅清空所有失败与已取消的任务（同时清理磁盘残留临时文件）
+   * 仅清空所有失败与已取消的任务
    *
    * @returns 清理流程 Promise
    */
-  const clearInterrupted = (): Promise<void> => clearTasks(["error", "cancelled"], true);
+  const clearInterrupted = (): Promise<void> => clearTasks(["error", "cancelled"]);
 
   return {
     tasks,

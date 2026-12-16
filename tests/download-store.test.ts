@@ -295,9 +295,6 @@ test("clearing a failed task during retry deletes the committed replacement with
     .mock.calls.find(([command]) => command === "db_replace_task")?.[1];
   const newId = (payload as { task: DownloadTask }).task.id;
   expect(invoke).toHaveBeenCalledWith("db_delete_tasks", { ids: [newId] });
-  expect(invoke).toHaveBeenCalledWith("clean_task_residual_files", {
-    knownPaths: ["/downloads/video.mp4"],
-  });
   expect(store.tasks).toHaveLength(0);
   expect(starts()).toHaveLength(0);
 });
@@ -367,6 +364,33 @@ test("clearing cancelled tasks waits for in-flight startup and cannot recreate t
   await Promise.all([adding, cancelling, clearing]);
   expect(invoke).toHaveBeenLastCalledWith("db_delete_tasks", { ids: ["clear"] });
 });
+
+test.each(["clearFailed", "clearCancelled", "clearInterrupted"] as const)(
+  "%s removes records without passing downloaded paths to file cleanup",
+  async (clear) => {
+    const store = await readyStore();
+    const finished = "/downloads/earlier.mp4";
+    const partial = "/downloads/interrupted.mp4";
+    const status = clear === "clearCancelled" ? "cancelled" : "error";
+    store.tasks.push(
+      { ...createTask("earlier", "completed"), outputFile: finished },
+      {
+        ...createTask("interrupted", status),
+        outputFile: partial,
+        logs: [
+          `[download] ${finished} has already been downloaded`,
+          `[download] Destination: ${partial}`,
+        ],
+      },
+    );
+    vi.mocked(invoke).mockClear();
+
+    await store[clear]();
+
+    expect(store.tasks.map(({ id }) => id)).toEqual(["earlier"]);
+    expect(vi.mocked(invoke).mock.calls).toEqual([["db_delete_tasks", { ids: ["interrupted"] }]]);
+  },
+);
 
 test("clearing completed history waits for the final state to be persisted", async () => {
   const store = await readyStore();
