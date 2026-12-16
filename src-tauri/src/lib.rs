@@ -147,6 +147,7 @@ pub fn run() {
             db::tasks::db_get_tasks,
             db::tasks::db_upsert_task,
             db::tasks::db_upsert_tasks_batch,
+            db::tasks::db_replace_task,
             db::tasks::db_delete_task,
             db::tasks::db_delete_tasks,
             db::history::db_get_history,
