@@ -14,9 +14,48 @@ permissions:
   contents: write
 
 jobs:
+  verify-tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify release tag and version
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import assert from 'node:assert/strict';
+
+          const tag = process.env.GITHUB_REF_NAME;
+          assert.equal(process.env.GITHUB_REF_TYPE, 'tag', 'Release requires a tag');
+          assert.match(tag, /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+          const version = tag.slice(1);
+          const read = (file) => readFileSync(file, 'utf8');
+          for (const file of ['package.json', 'src-tauri/tauri.conf.json']) {
+            assert.equal(JSON.parse(read(file)).version, version, file);
+          }
+
+          const cargo = read('src-tauri/Cargo.toml').split(/^\[/m).find((part) => part.startsWith('package]'));
+          const lock = read('src-tauri/Cargo.lock').split(/^\[\[package\]\]/m)
+            .filter((part) => /^name\s*=\s*"yt-dlp-gui"\s*$/m.test(part));
+          assert.equal(lock.length, 1, 'Cargo.lock local package');
+          for (const [file, content] of [['Cargo.toml', cargo], ['Cargo.lock', lock[0]]]) {
+            assert.equal(content?.match(/^version\s*=\s*"([^"]+)"\s*$/m)?.[1], version, file);
+          }
+          JS
+
   release:
+    needs: verify-tag
     strategy:
       fail-fast: false
+      # Each job rewrites the shared latest.json release asset.
+      # After an upload failure, validate the full manifest before publishing;
+      # retrying only the failed job cannot recover previously lost entries.
+      max-parallel: 1
       matrix:
         include:
           - platform: windows-latest
@@ -50,7 +89,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 11.12.0
+          version: 11.25.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -79,7 +118,7 @@ jobs:
             }
 
       - name: Build and release
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

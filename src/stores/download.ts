@@ -10,7 +10,6 @@ import {
 import type { DownloadTask } from "@/types";
 import { useSettingStore } from "@/stores/setting";
 import { formatFileSize } from "@/utils/format";
-import { cleanMultipleTasksResiduals } from "@/utils/taskFiles";
 import { normalizeTaskParams } from "@/utils/taskParams";
 import { pushTaskLog, trimTaskLogs } from "@/utils/logs";
 import i18n from "@/locales";
@@ -473,7 +472,7 @@ export const useDownloadStore = defineStore("download", () => {
   };
 
   /**
-   * 仅清空已取消的任务（同时清理磁盘残留临时未合并文件）
+   * 仅清空已取消的任务
    *
    * @returns 清理流程 Promise
    */
@@ -482,13 +481,12 @@ export const useDownloadStore = defineStore("download", () => {
     const ids = cancelledTasks.map((t) => t.id);
     tasks.value = tasks.value.filter((task) => task.status !== "cancelled");
     if (ids.length > 0) {
-      invoke("db_delete_tasks", { ids }).catch(() => {});
-      await cleanMultipleTasksResiduals(cancelledTasks);
+      await invoke("db_delete_tasks", { ids }).catch(() => {});
     }
   };
 
   /**
-   * 仅清空下载失败的任务（同时清理磁盘残留临时未合并文件）
+   * 仅清空下载失败的任务
    *
    * @returns 清理流程 Promise
    */
@@ -497,13 +495,12 @@ export const useDownloadStore = defineStore("download", () => {
     const ids = failedTasks.map((t) => t.id);
     tasks.value = tasks.value.filter((task) => task.status !== "error");
     if (ids.length > 0) {
-      invoke("db_delete_tasks", { ids }).catch(() => {});
-      await cleanMultipleTasksResiduals(failedTasks);
+      await invoke("db_delete_tasks", { ids }).catch(() => {});
     }
   };
 
   /**
-   * 仅清空所有失败与已取消的任务（同时清理磁盘残留临时文件）
+   * 仅清空所有失败与已取消的任务
    *
    * @returns 清理流程 Promise
    */
@@ -516,8 +513,7 @@ export const useDownloadStore = defineStore("download", () => {
       (task) => task.status !== "error" && task.status !== "cancelled",
     );
     if (ids.length > 0) {
-      invoke("db_delete_tasks", { ids }).catch(() => {});
-      await cleanMultipleTasksResiduals(interruptedTasks);
+      await invoke("db_delete_tasks", { ids }).catch(() => {});
     }
   };
 
