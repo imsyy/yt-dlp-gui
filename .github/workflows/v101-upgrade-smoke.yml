@@ -82,11 +82,12 @@ jobs:
           cat > "$S/override.json" <<'EOF'
           {"bundle":{"createUpdaterArtifacts":false},"plugins":{"updater":{"endpoints":["https://127.0.0.1:18443/latest.json"]}}}
           EOF
-          export npm_config_manage_package_manager_versions=false
-          export npm_config_package_manager_strict=false
-          pnpm --version
+          cp package.json "$S/package-original.json"
+          node -e 'const fs=require("node:fs"),p=require("./package.json"); if(p.packageManager!=="pnpm@11.12.0") throw Error("unexpected stable pin"); p.packageManager="pnpm@11.25.0"; fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
+          test "$(pnpm --version)" = 11.25.0
           pnpm install --frozen-lockfile
           pnpm exec tauri build --config "$S/override.json" --bundles appimage
+          cp "$S/package-original.json" package.json
           test "$(git rev-parse HEAD)" = 60b8191f739a27ff49889d6c1f38250d899e3d50
           git diff --exit-code -- src src-tauri package.json pnpm-lock.yaml
           test -n "$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' -print -quit)"
