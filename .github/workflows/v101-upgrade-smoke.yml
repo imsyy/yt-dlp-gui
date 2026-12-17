@@ -1,0 +1,157 @@
+name: v1.0.1 isolated upgrade smoke
+on:
+  push:
+    branches: [ci/v101-upgrade-smoke]
+    paths: [.github/workflows/v101-upgrade-smoke.yml]
+permissions:
+  contents: read
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    env:
+      LANG: C.UTF-8
+      APPIMAGE_EXTRACT_AND_RUN: '1'
+      WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 60b8191f739a27ff49889d6c1f38250d899e3d50
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install disposable runner dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev webkit2gtk-driver libappindicator3-dev librsvg2-dev patchelf xvfb xauth dbus-x11 libfuse2
+          npm install --global pnpm@11.25.0
+          cargo install tauri-driver --locked
+      - name: Stage the validated draft on loopback
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export SMOKE="$RUNNER_TEMP/ydl-upgrade-smoke"
+          mkdir -p "$SMOKE/site" "$SMOKE/home" "$SMOKE/runtime"
+          chmod 700 "$SMOKE/runtime"
+          repo=repos/imsyy/yt-dlp-gui
+          test "$(gh api "$repo/git/ref/tags/v1.0.1" --jq .object.sha)" = 9c072814a19375f99e765f552f189474293df0c0
+          gh api "$repo/releases/486103888" > "$SMOKE/release.json"
+          test "$(jq -r '.draft and .tag_name == "v1.0.1"' "$SMOKE/release.json")" = true
+          mid="$(jq -er '.assets[]|select(.name=="latest.json")|.id' "$SMOKE/release.json")"
+          test "$mid" = 895619656
+          gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$mid" > "$SMOKE/manifest.json"
+          echo 'b64e78c4fcaecb7b5ba8cb6c6cbc414a320b7fb8280e86f903fdf9cd0d168b0a  '"$SMOKE/manifest.json" | sha256sum -c
+          asset=YDL.GUI_1.0.1_amd64.AppImage
+          id="$(jq -er --arg n "$asset" '.assets[]|select(.name==$n)|.id' "$SMOKE/release.json")"
+          digest="$(jq -er --arg n "$asset" '.assets[]|select(.name==$n)|.digest|sub("^sha256:";"")' "$SMOKE/release.json")"
+          gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$id" > "$SMOKE/site/candidate.AppImage"
+          echo "$digest  $SMOKE/site/candidate.AppImage" | sha256sum -c
+          jq --arg u 'https://127.0.0.1:18443/candidate.AppImage' \
+            '.platforms |= with_entries(select(.key=="linux-x86_64" or .key=="linux-x86_64-appimage")|.value.url=$u)' \
+            "$SMOKE/manifest.json" > "$SMOKE/site/latest.json"
+      - name: Build stable with only a staging feed override
+        run: |
+          set -euo pipefail
+          S="$RUNNER_TEMP/ydl-upgrade-smoke"
+          cat > "$S/override.json" <<'EOF'
+          {"bundle":{"createUpdaterArtifacts":false},"plugins":{"updater":{"endpoints":["https://127.0.0.1:18443/latest.json"]}}}
+          EOF
+          export npm_config_manage_package_manager_versions=false
+          export npm_config_package_manager_strict=false
+          pnpm --version
+          pnpm install --frozen-lockfile
+          pnpm exec tauri build --config "$S/override.json" --bundles appimage
+          test "$(git rev-parse HEAD)" = 60b8191f739a27ff49889d6c1f38250d899e3d50
+          git diff --exit-code -- src src-tauri package.json pnpm-lock.yaml
+          test -n "$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' -print -quit)"
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "$S/stable.AppImage"
+          chmod +x "$S/stable.AppImage"
+      - name: Upgrade through the desktop UI without touching user data
+        run: |
+          set -euo pipefail
+          export SMOKE="$RUNNER_TEMP/ydl-upgrade-smoke"
+          cd "$SMOKE"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout server.key -out server.crt \
+            -subj /CN=ydl-local-smoke -addext subjectAltName=IP:127.0.0.1 -addext basicConstraints=critical,CA:TRUE
+          sudo install -m 0644 server.crt /usr/local/share/ca-certificates/ydl-local-smoke.crt
+          sudo update-ca-certificates
+          python3 -u - <<'PY' > server.log 2>&1 &
+          import functools, http.server, ssl
+          handler=functools.partial(http.server.SimpleHTTPRequestHandler,directory='site')
+          server=http.server.ThreadingHTTPServer(('127.0.0.1',18443),handler)
+          tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+          tls.load_cert_chain('server.crt','server.key')
+          server.socket=tls.wrap_socket(server.socket,server_side=True)
+          server.serve_forever()
+          PY
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat server.log' EXIT
+          curl --noproxy '*' --retry 5 --retry-connrefused -fsS https://127.0.0.1:18443/latest.json >/dev/null
+          cat > drive.py <<'PY'
+          import json, os, subprocess, time, urllib.request, urllib.error
+          from pathlib import Path
+          work=Path(os.environ['SMOKE'])
+          def request(method, route, data=None, timeout=12):
+              body=None if data is None else json.dumps(data).encode()
+              req=urllib.request.Request('http://127.0.0.1:4444'+route,body,{'Content-Type':'application/json'},method=method)
+              with urllib.request.urlopen(req,timeout=timeout) as res:
+                  return json.load(res)['value']
+          def wait(fn, seconds=60, label='condition'):
+              until=time.monotonic()+seconds
+              last=None
+              while time.monotonic()<until:
+                  try:
+                      x=fn()
+                      if x: return x
+                  except (OSError, KeyError, TypeError) as e:
+                      last=e
+                  time.sleep(.5)
+              raise RuntimeError(f'Timed out: {label} ({last})')
+          session=None
+          with (work/'driver.log').open('w') as log:
+              driver=subprocess.Popen([str(Path(os.environ['CARGO_HOME_FOR_SMOKE'])/'bin'/'tauri-driver')],stdout=log,stderr=log)
+              try:
+                  wait(lambda: request('GET','/status'),label='driver')
+                  target=work/'stable.AppImage'
+                  def open_app():
+                      return request('POST','/session',{'capabilities':{'alwaysMatch':{'tauri:options':{'application':str(target)}}}},90)['sessionId']
+                  def execute(js):
+                      return request('POST','/session/'+session+'/execute/sync',{'script':js,'args':[]})
+                  def enter_settings():
+                      wait(lambda: execute("return !!document.querySelector('.logo')"),label='main UI')
+                      execute("history.pushState({}, '', '/settings'); dispatchEvent(new PopStateEvent('popstate')); return true")
+                  session=open_app(); enter_settings()
+                  if os.environ.get('VERIFY_CANDIDATE') == '1':
+                      wait(lambda: execute("return [...document.querySelectorAll('.section-card code')].some(n=>n.textContent.trim()==='v1.0.1')"),label='updated AppImage runs as 1.0.1')
+                      print('Verified updated AppImage desktop reports v1.0.1',flush=True)
+                      raise SystemExit(0)
+                  stable_card="""[...document.querySelectorAll('.section-card')].find(c=>[...c.querySelectorAll('code')].some(n=>n.textContent.trim()==='v1.0.0'))"""
+                  wait(lambda: execute('return !!'+stable_card),label='1.0.0 settings')
+                  assert execute('const c='+stable_card+"; const b=c?.querySelector('button'); if (!b) return false; b.click(); return true")
+                  wait(lambda: execute("return document.body.innerText.includes('previously downloaded files.')"),label='1.0.1 notes displayed')
+                  assert execute("const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Update now' && x.getClientRects().length); if (!b) return false; b.click(); return true")
+                  import hashlib
+                  expected=hashlib.file_digest((work/'site/candidate.AppImage').open('rb'),'sha256').hexdigest() if hasattr(hashlib,'file_digest') else hashlib.sha256((work/'site/candidate.AppImage').read_bytes()).hexdigest()
+                  wait(lambda: target.exists() and hashlib.sha256(target.read_bytes()).hexdigest()==expected,120,'signed AppImage replacement')
+                  print('Desktop UI displayed notes and installed matching signed candidate',flush=True)
+              finally:
+                  if session:
+                      try: request('DELETE','/session/'+session,timeout=5)
+                      except OSError: pass
+                  driver.terminate()
+                  try: driver.wait(timeout=5)
+                  except subprocess.TimeoutExpired: driver.kill()
+          PY
+          export CARGO_HOME_FOR_SMOKE="$HOME/.cargo"
+          export HOME="$SMOKE/home" XDG_CONFIG_HOME="$SMOKE/home/config" XDG_DATA_HOME="$SMOKE/home/data" XDG_CACHE_HOME="$SMOKE/home/cache" XDG_RUNTIME_DIR="$SMOKE/runtime"
+          test ! -e "$HOME/.config"
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' python3 drive.py || { cat driver.log; exit 1; }
+          cmp stable.AppImage site/candidate.AppImage
+          mkdir -p "$SMOKE/new-home" "$SMOKE/new-runtime"
+          chmod 700 "$SMOKE/new-runtime"
+          export HOME="$SMOKE/new-home" XDG_CONFIG_HOME="$SMOKE/new-home/config" XDG_DATA_HOME="$SMOKE/new-home/data" XDG_CACHE_HOME="$SMOKE/new-home/cache" XDG_RUNTIME_DIR="$SMOKE/new-runtime"
+          VERIFY_CANDIDATE=1 dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' python3 drive.py || { cat driver.log; exit 1; }
+          grep -F 'GET /candidate.AppImage' server.log
