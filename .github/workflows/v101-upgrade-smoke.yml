@@ -6,28 +6,12 @@ on:
 permissions:
   contents: read
 jobs:
-  appimage:
+  stage:
     runs-on: ubuntu-22.04
-    timeout-minutes: 35
-    env:
-      LANG: C.UTF-8
-      APPIMAGE_EXTRACT_AND_RUN: '1'
-      WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+    timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 60b8191f739a27ff49889d6c1f38250d899e3d50
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Install disposable runner dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev webkit2gtk-driver libappindicator3-dev librsvg2-dev patchelf xvfb xauth dbus-x11 libfuse2
-          npm install --global pnpm@11.25.0
-          cargo install tauri-driver --locked
       - name: Stage the validated draft on loopback
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,6 +36,45 @@ jobs:
           jq --arg u 'https://127.0.0.1:18443/candidate.AppImage' \
             '.platforms |= with_entries(select(.key=="linux-x86_64" or .key=="linux-x86_64-appimage")|.value.url=$u)' \
             "$SMOKE/manifest.json" > "$SMOKE/site/latest.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v101-validated-upgrade-input
+          path: |
+            ${{ runner.temp }}/ydl-upgrade-smoke/site/
+          retention-days: 1
+          if-no-files-found: error
+  appimage:
+    needs: stage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    env:
+      LANG: C.UTF-8
+      APPIMAGE_EXTRACT_AND_RUN: '1'
+      WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 60b8191f739a27ff49889d6c1f38250d899e3d50
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install disposable runner dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev webkit2gtk-driver libappindicator3-dev librsvg2-dev patchelf xvfb xauth dbus-x11 libfuse2
+          npm install --global pnpm@11.25.0
+          cargo install tauri-driver --locked
+      - uses: actions/download-artifact@v4
+        with:
+          name: v101-validated-upgrade-input
+          path: ${{ runner.temp }}/ydl-upgrade-smoke/site
+      - name: Prepare isolated application directories
+        run: |
+          S="$RUNNER_TEMP/ydl-upgrade-smoke"
+          mkdir -p "$S/home" "$S/runtime"
+          chmod 700 "$S/runtime"
       - name: Build stable with only a staging feed override
         run: |
           set -euo pipefail
