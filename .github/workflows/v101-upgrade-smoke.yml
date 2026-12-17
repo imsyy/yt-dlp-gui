@@ -98,13 +98,30 @@ jobs:
           set -euo pipefail
           export SMOKE="$RUNNER_TEMP/ydl-upgrade-smoke"
           cd "$SMOKE"
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout server.key -out server.crt \
-            -subj /CN=ydl-local-smoke -addext subjectAltName=IP:127.0.0.1 -addext basicConstraints=critical,CA:TRUE
-          sudo install -m 0644 server.crt /usr/local/share/ca-certificates/ydl-local-smoke.crt
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout root.key -out root.crt \
+            -subj /CN=ydl-disposable-smoke-root -addext basicConstraints=critical,CA:TRUE \
+            -addext keyUsage=critical,keyCertSign,cRLSign
+          openssl req -new -newkey rsa:2048 -nodes -keyout server.key -out server.csr \
+            -subj /CN=ydl-local-smoke
+          cat > server.ext <<'EOF'
+          basicConstraints=critical,CA:FALSE
+          keyUsage=critical,digitalSignature,keyEncipherment
+          extendedKeyUsage=serverAuth
+          subjectAltName=IP:127.0.0.1
+          EOF
+          openssl x509 -req -days 1 -in server.csr -CA root.crt -CAkey root.key -CAcreateserial \
+            -extfile server.ext -out server.crt
+          openssl verify -purpose sslserver -verify_ip 127.0.0.1 -CAfile root.crt server.crt
+          sudo install -m 0644 root.crt /usr/local/share/ca-certificates/ydl-local-smoke.crt
           sudo update-ca-certificates
+          export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+          export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
           python3 -u - <<'PY' > server.log 2>&1 &
           import functools, http.server, ssl
-          handler=functools.partial(http.server.SimpleHTTPRequestHandler,directory='site')
+          class Handler(http.server.SimpleHTTPRequestHandler):
+              def log_message(self, fmt, *args):
+                  super().log_message(fmt+' ua=%r', *args, self.headers.get('User-Agent'))
+          handler=functools.partial(Handler,directory='site')
           server=http.server.ThreadingHTTPServer(('127.0.0.1',18443),handler)
           tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
           tls.load_cert_chain('server.crt','server.key')
@@ -113,7 +130,7 @@ jobs:
           PY
           server=$!
           trap 'kill "$server" 2>/dev/null || true; cat server.log' EXIT
-          curl --noproxy '*' --retry 5 --retry-connrefused -fsS https://127.0.0.1:18443/latest.json >/dev/null
+          curl -A ydl-fixture-preflight --noproxy '*' --retry 5 --retry-connrefused -fsS https://127.0.0.1:18443/latest.json >/dev/null
           cat > drive.py <<'PY'
           import json, os, subprocess, time, urllib.request, urllib.error
           from pathlib import Path
@@ -154,13 +171,22 @@ jobs:
                       raise SystemExit(0)
                   stable_card="""[...document.querySelectorAll('.section-card')].find(c=>[...c.querySelectorAll('code')].some(n=>n.textContent.trim()==='v1.0.0'))"""
                   wait(lambda: execute('return !!'+stable_card),label='1.0.0 settings')
-                  assert execute('const c='+stable_card+"; const b=c?.querySelector('button'); if (!b) return false; b.click(); return true")
+                  assert execute('const c='+stable_card+"; const b=[...(c?.querySelectorAll('button')||[])].find(x=>x.textContent.trim()==='Check for updates' && x.getClientRects().length && !x.disabled); if (!b) return false; window.__smokeErrors=[]; const log=console.error.bind(console); console.error=(...args)=>{window.__smokeErrors.push(args.map(String).join(' ')); log(...args)}; b.click(); return true"), execute('return '+stable_card+'?.innerText')
+                  print('Clicked visible Check for updates',flush=True)
                   wait(lambda: execute("return document.body.innerText.includes('previously downloaded files.')"),label='1.0.1 notes displayed')
                   assert execute("const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Update now' && x.getClientRects().length); if (!b) return false; b.click(); return true")
                   import hashlib
                   expected=hashlib.file_digest((work/'site/candidate.AppImage').open('rb'),'sha256').hexdigest() if hasattr(hashlib,'file_digest') else hashlib.sha256((work/'site/candidate.AppImage').read_bytes()).hexdigest()
                   wait(lambda: target.exists() and hashlib.sha256(target.read_bytes()).hexdigest()==expected,120,'signed AppImage replacement')
                   print('Desktop UI displayed notes and installed matching signed candidate',flush=True)
+              except Exception:
+                  if session:
+                      try:
+                          diagnostic=execute("return {lastErrors:window.__smokeErrors?.slice(-6), page:document.body.innerText.slice(-2400)}")
+                          print(json.dumps(diagnostic,ensure_ascii=True),flush=True)
+                      except Exception as e:
+                          print(f'Desktop diagnostic unavailable: {e}',flush=True)
+                  raise
               finally:
                   if session:
                       try: request('DELETE','/session/'+session,timeout=5)
@@ -178,4 +204,5 @@ jobs:
           chmod 700 "$SMOKE/new-runtime"
           export HOME="$SMOKE/new-home" XDG_CONFIG_HOME="$SMOKE/new-home/config" XDG_DATA_HOME="$SMOKE/new-home/data" XDG_CACHE_HOME="$SMOKE/new-home/cache" XDG_RUNTIME_DIR="$SMOKE/new-runtime"
           VERIFY_CANDIDATE=1 dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' python3 drive.py || { cat driver.log; exit 1; }
+          grep -F 'GET /latest.json' server.log | grep -v ydl-fixture-preflight
           grep -F 'GET /candidate.AppImage' server.log
