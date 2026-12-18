@@ -13,7 +13,7 @@
 [![Stars](https://img.shields.io/github/stars/imsyy/yt-dlp-gui?style=flat&color=f0f0f0&labelColor=555555)](https://github.com/imsyy/yt-dlp-gui)
 [![Downloads](https://img.shields.io/github/downloads/imsyy/yt-dlp-gui/total?color=f0f0f0&labelColor=555555)](https://github.com/imsyy/yt-dlp-gui/releases)
 
-[English](./README.md) | **简体中文**
+[English](./README.md) | **简体中文** | [Русский](./README.ru-RU.md)
 
 </div>
 

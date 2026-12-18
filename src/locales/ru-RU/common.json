@@ -20,7 +20,8 @@
     "downloadFailed": "Ошибка загрузки: {e}",
     "copy": "Копировать",
     "open": "Открыть",
-    "openFolder": "Открыть папку"
+    "openFolder": "Открыть папку",
+    "loadMore": "Загрузить ещё"
   },
   "nav": {
     "home": "Главная",
@@ -122,6 +123,14 @@
     "err_read_plugin": "Не удалось прочитать пакет плагина",
     "err_save_plugin": "Не удалось сохранить пакет плагина",
     "err_read_plugin_dir": "Не удалось прочитать папку плагинов",
-    "err_open_dir": "Не удалось открыть папку"
+    "err_open_dir": "Не удалось открыть папку",
+    "err_ffmpeg_not_installed": "FFmpeg не установлен. Загрузите его в настройках",
+    "err_input_file_not_found": "Исходный видеофайл не найден",
+    "err_output_path_required": "Укажите путь для сохранения файла",
+    "err_same_input_output_path": "Путь сохранения не должен совпадать с путём исходного файла",
+    "err_run_ffmpeg": "Не удалось запустить FFmpeg",
+    "err_run_ffprobe": "Не удалось запустить FFprobe",
+    "err_ffprobe_failed": "Не удалось прочитать метаданные видео",
+    "err_ffmpeg_failed": "Ошибка обработки видео в FFmpeg"
   }
 }
