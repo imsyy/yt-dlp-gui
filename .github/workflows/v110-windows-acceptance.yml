@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           base=5ff13a85017a3a67d51557a2fdf17de3a2f5816e
-          expected=d9c75d1bc83ea6dbd5ef84a3c8ab84ccda8f00ca
+          expected=7500cb9eaa569b856b533c6a3f1de47bc5d22161
           git fetch --no-tags https://github.com/imsyy/yt-dlp-gui.git refs/pull/113/head
           test "$(git rev-parse FETCH_HEAD)" = "$expected"
           git switch --detach "$base"
@@ -47,6 +47,13 @@ jobs:
         run: |
           '{"version":"1.1.0","bundle":{"createUpdaterArtifacts":false}}' | Set-Content -Encoding utf8 .smoke-tauri.json
           pnpm exec tauri build --target x86_64-pc-windows-msvc --bundles nsis --config .smoke-tauri.json
+      - name: Record the exact NSIS candidate hash
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe')
+          if ($installers.Count -ne 1) { throw 'Expected exactly one candidate installer' }
+          $sha = (Get-FileHash -Algorithm SHA256 $installers[0].FullName).Hash.ToLowerInvariant()
+          Write-Output "EXACT_CANDIDATE_SHA256=$sha"
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-v110-windows-candidate
