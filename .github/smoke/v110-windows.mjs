@@ -25,12 +25,29 @@ const until = async (fn, what, ms = 30_000) => {
 let app;
 let page;
 async function launch(expectedVersion) {
-  app = spawn(exe(), [], { stdio: 'ignore', env: {
+  const application = exe();
+  console.log('Launching', application, 'expect version', expectedVersion);
+  const setWebViewFlags = "HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments";
+  check('reg.exe', ['add', setWebViewFlags, '/v', application.split('\\').at(-1), '/d', '--remote-debugging-port=' + port, '/f']);
+  app = spawn(application, [], { cwd: appDir, stdio: ['ignore','pipe','pipe'], env: {
     ...process.env,
-    WEBVIEW2_USER_DATA_FOLDER: join(fixture, 'webview profile'),
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-address=127.0.0.1 --remote-debugging-port=' + port,
+    WEBVIEW2_USER_DATA_FOLDER: join(process.env.RUNNER_TEMP, 'v110-test-WebView'),
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port,
   } });
-  await until(async () => (await fetch(endpoint + '/json/version')).ok, 'WebView2 debugging endpoint', 60_000);
+  app.stdout.on('data', data => console.log('app stdout', data.toString().slice(0, 1200)));
+  app.stderr.on('data', data => console.error('app stderr', data.toString().slice(0, 1200)));
+  app.on('error', err => console.error('app spawn error', err.message));
+  app.on('exit', (code, signal) => console.log('app exited', code, signal));
+  try {
+    await until(async () => (await fetch(endpoint + '/json/version')).ok, 'WebView2 debugging endpoint', 50_000);
+  } catch (err) {
+    const script = "$n='" + application.split('\\').at(-1) + "'; " +
+      "Get-CimInstance Win32_Process | Where-Object {$_.Name -eq $n -or $_.Name -eq 'msedgewebview2.exe'} | Select-Object ProcessId,ParentProcessId,SessionId,Name,CommandLine | ConvertTo-Json -Compress; " +
+      "Get-NetTCPConnection -State Listen -LocalPort 9281 -ErrorAction SilentlyContinue | Select-Object LocalAddress,LocalPort,OwningProcess | Format-Table -HideTableHeaders; " +
+      "Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-4); Id=1000,1001} -ErrorAction SilentlyContinue | Where-Object {$_.Message -match 'yt-dlp-gui|msedgewebview2|WebView2Loader'} | Select-Object -First 4 -ExpandProperty Message";
+    try { console.error('launch diagnostics', check('pwsh.exe', ['-NoProfile','-Command',script]).slice(-7000)); } catch (diagnosticError) { console.error(diagnosticError.message); }
+    throw err;
+  }
   const browser = await chromium.connectOverCDP(endpoint, { timeout: 20_000 });
   page = await until(() => browser.contexts().flatMap(c => c.pages()).find(p => /tauri\.localhost/.test(p.url())), 'Tauri main window', 30_000);
   page.setDefaultTimeout(18_000);
