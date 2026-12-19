@@ -1,0 +1,63 @@
+name: Start exact v1.1.0 draft build
+on:
+  push:
+    branches: [ci/v110-dispatch-draft]
+    paths: [.github/workflows/v110-dispatch-draft.yml]
+concurrency:
+  group: start-exact-v110-draft
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  draft:
+    if: github.repository == 'imsyy/yt-dlp-gui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Verify exact master, create exact tag and dispatch existing Release workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, urllib.parse, urllib.request, urllib.error
+          tag = "v1.1.0"
+          ref = "6bde558cce5c995729eb2ce5316a0fc1af7f838b"
+          root = "https://api.github.com/repos/imsyy/yt-dlp-gui/"
+          def api(path, data=None, missing=False):
+              request = urllib.request.Request(root + path,
+                  None if data is None else json.dumps(data).encode(),
+                  headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                           "Accept": "application/vnd.github+json",
+                           "Content-Type": "application/json",
+                           "X-GitHub-Api-Version": "2022-11-28"})
+              try:
+                  with urllib.request.urlopen(request, timeout=20) as response:
+                      body = response.read()
+                      return json.loads(body) if body else None
+              except urllib.error.HTTPError as error:
+                  if error.code == 404 and missing:
+                      return None
+                  raise RuntimeError(f"GitHub rejected {path}: HTTP {error.code}") from None
+          assert api("branches/master")["commit"]["sha"] == ref
+          merged = api("pulls/122")
+          assert merged["merged"] and merged["merge_commit_sha"] == ref
+          assert api("commits/" + ref)["commit"]["verification"]["verified"]
+          assert api("releases/latest")["tag_name"] == "v1.0.1"
+          for path in ["package.json", "src-tauri/tauri.conf.json"]:
+              raw = base64.b64decode(api(f"contents/{path}?ref={ref}")["content"])
+              assert json.loads(raw)["version"] == tag[1:]
+          current_tag = api("git/ref/tags/" + tag, missing=True)
+          if current_tag is None:
+              api("git/refs", {"ref": "refs/tags/" + tag, "sha": ref})
+              current_tag = api("git/ref/tags/" + tag)
+          assert current_tag["object"]["type"] == "commit" and current_tag["object"]["sha"] == ref
+          runs = api("actions/workflows/release.yml/runs?" + urllib.parse.urlencode({"head_sha": ref, "per_page": 50}))["workflow_runs"]
+          tag_runs = [run["id"] for run in runs if run["head_branch"] == tag]
+          if not tag_runs:
+              api("actions/workflows/release.yml/dispatches", {"ref": tag})
+              print("Dispatched existing Release workflow for exact tag", tag, ref)
+          else:
+              print("Exact-tag release workflow already exists:", tag_runs)
+          PY
