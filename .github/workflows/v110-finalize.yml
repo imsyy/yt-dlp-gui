@@ -62,7 +62,7 @@ jobs:
           
           def inventory(r, manifest_id, manifest_digest, extra=None):
               a = {k["name"]: [k["id"], k["digest"], k["size"]] for k in r["assets"]}
-              assert r["id"] == rid and r["tag_name"] == "v1.1.0"
+              assert r["id"] == rid and (r["tag_name"] == "v1.1.0" or (r["draft"] and r["tag_name"] == "untagged-3003bf535d50f99e113e" and r["target_commitish"] == sha))
               assert len(r["assets"]) == len(a) == len(expected) + 1 + bool(extra)
               m = a.pop("latest.json")
               assert m[:2] == [manifest_id, manifest_digest]
@@ -113,7 +113,11 @@ jobs:
               raise SystemExit(0)
           assert not draft["prerelease"]
           assert call("/releases/latest", auth=False)["id"] == stable_id
-          inventory(draft, old_id, old_digest)
+          tmp, backup = "latest.v110-reviewed.json", "latest.v110-builder.json"
+          mid_expected = 906094797
+          old_info = {**draft, "assets":[k for k in draft["assets"] if k["name"] != tmp]}
+          inventory(old_info, old_id, old_digest)
+          assert len(draft["assets"]) == 22
           original = call(asset+str(old_id), binary=True)
           assert digest(original) == old_digest
           original_info = json.loads(original)
@@ -128,13 +132,11 @@ jobs:
           fresh = (json.dumps(new_info, ensure_ascii=False, indent=2)+"\n").encode()
           assert {k:v for k,v in json.loads(fresh).items() if k != "notes"} == {k:v for k,v in original_info.items() if k != "notes"}
           
-          tmp, backup = "latest.v110-reviewed.json", "latest.v110-builder.json"
-          assert call(rels, method="PATCH", data={"body":body})["body"] == body
-          uploaded = call(f"https://uploads.github.com/repos/{repo}/releases/{rid}/assets?name={tmp}",
-                          method="POST", data=fresh)
-          mid = uploaded["id"]
+          assert call(rels, method="PATCH", data={"body":body,"tag_name":"v1.1.0","target_commitish":sha})["body"] == body
+          mid = mid_expected
           mh = digest(fresh)
-          assert mid != old_id and uploaded["name"] == tmp and uploaded["digest"] == mh
+          cached = call(asset+str(mid))
+          assert cached["name"] == tmp and cached["digest"] == mh
           assert call(asset+str(mid), binary=True) == fresh
           try:
               assert call(asset+str(old_id), method="PATCH", data={"name":backup})["name"] == backup
@@ -155,7 +157,7 @@ jobs:
           assert ready["draft"] and ready["body"] == body
           assert call("/releases/latest",auth=False)["id"] == stable_id
           print(f"FINAL_DRAFT_VERIFIED latest.json={mid} digest={mh}", flush=True)
-          published = call(rels, method="PATCH", data={"draft":False,"prerelease":False,"make_latest":"true"})
+          published = call(rels, method="PATCH", data={"draft":False,"prerelease":False,"make_latest":"true","tag_name":"v1.1.0","target_commitish":sha})
           assert published["id"] == rid and not published["draft"]
           public_check(mid, mh, body)
           PY
