@@ -127,7 +127,7 @@ try:
     shut()
     seed()
     candidate=Path(os.environ['YDL_CANDIDATE_INSTALLER'])
-    assert checksum(candidate)=='d6729a545049adaba34c26c84f380e9511c52219bd64e83accd4062e41960e75'
+    assert checksum(candidate)=='8929f87e52f10c6677c9e55c14ce5248b5f02a6570029aca8677a500b5bc29a7'
     run(candidate,'/S','/D='+str(home))
     boot('1.1.0')
     assert sql('PRAGMA integrity_check')==[('ok',)]
