@@ -25,9 +25,10 @@ jobs:
           git fetch --no-tags https://github.com/imsyy/yt-dlp-gui.git refs/pull/113/head
           test "$(git rev-parse FETCH_HEAD)" = "$expected"
           git switch --detach "$base"
-          git -c user.name=CI -c user.email=ci@example.invalid cherry-pick 9d6865977438e7494086c4b97abaabe3dbcc2140 "$expected"
+          git -c user.name=CI -c user.email=ci@example.invalid merge --no-edit --no-ff "$expected"
           git diff --check "$base" HEAD
-          git log -3 --oneline
+          git rev-parse HEAD^{tree}
+          git diff --stat "$base" HEAD
       - uses: dtolnay/rust-toolchain@stable
       - uses: pnpm/action-setup@v4
         with:
