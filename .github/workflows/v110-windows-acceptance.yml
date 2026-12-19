@@ -1,0 +1,53 @@
+name: v1.1.0 Windows candidate acceptance
+on:
+  push:
+    branches: [ci/v110-windows-acceptance]
+permissions:
+  contents: read
+concurrency:
+  group: v110-windows-acceptance
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Integrate the reviewed PR on the pinned base
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=5ff13a85017a3a67d51557a2fdf17de3a2f5816e
+          expected=7ee696b332b74cc3c622abd1f7786677883e4228
+          git fetch --no-tags https://github.com/imsyy/yt-dlp-gui.git refs/pull/113/head
+          test "$(git rev-parse FETCH_HEAD)" = "$expected"
+          git switch --detach "$base"
+          git -c user.name=CI -c user.email=ci@example.invalid cherry-pick 9d6865977438e7494086c4b97abaabe3dbcc2140 "$expected"
+          git diff --check "$base" HEAD
+          git log -3 --oneline
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Run native Rust tests on Windows
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+      - name: Build unsigned Windows smoke installer
+        shell: pwsh
+        run: |
+          '{"version":"1.1.0","bundle":{"createUpdaterArtifacts":false}}' | Set-Content -Encoding utf8 .smoke-tauri.json
+          pnpm exec tauri build --target x86_64-pc-windows-msvc --bundles nsis --config .smoke-tauri.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-v110-windows-candidate
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 3
