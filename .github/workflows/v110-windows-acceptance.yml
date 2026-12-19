@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           base=5ff13a85017a3a67d51557a2fdf17de3a2f5816e
-          expected=7ee696b332b74cc3c622abd1f7786677883e4228
+          expected=d9c75d1bc83ea6dbd5ef84a3c8ab84ccda8f00ca
           git fetch --no-tags https://github.com/imsyy/yt-dlp-gui.git refs/pull/113/head
           test "$(git rev-parse FETCH_HEAD)" = "$expected"
           git switch --detach "$base"
@@ -38,6 +38,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm test
       - run: pnpm build
       - name: Run native Rust tests on Windows
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
