@@ -1,0 +1,52 @@
+name: v1.1.0 packaged Windows smoke
+on:
+  push:
+    branches: [ci/v110-windows-smoke]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v110-windows-smoke
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-v110-windows-candidate
+          run-id: 50464579031
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Install test dependencies
+        shell: pwsh
+        run: |
+          npm install --prefix .github/smoke --no-audit --no-fund --save-exact playwright-core@1.55.0
+          if ($LASTEXITCODE -ne 0) { throw 'Test dependency install failed' }
+          if (-not (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'FFmpeg install failed' }
+          }
+          ffmpeg.exe -version
+          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg unavailable' }
+          ffprobe.exe -version
+          if ($LASTEXITCODE -ne 0) { throw 'FFprobe unavailable' }
+      - name: Test official-to-candidate in-place NSIS install and compressed video output
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:YDL_OLD_INSTALLER = Join-Path $env:RUNNER_TEMP 'YDL.GUI_1.0.1_x64-setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/imsyy/yt-dlp-gui/releases/download/v1.0.1/YDL.GUI_1.0.1_x64-setup.exe' -OutFile $env:YDL_OLD_INSTALLER
+          $candidate = @(Get-ChildItem candidate -Filter '*.exe' -Recurse)
+          if ($candidate.Count -ne 1) { throw 'Expected one NSIS candidate installer' }
+          $env:YDL_CANDIDATE_INSTALLER = $candidate[0].FullName
+          Get-FileHash -Algorithm SHA256 $env:YDL_CANDIDATE_INSTALLER
+          node .github/smoke/v110-windows.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Windows application smoke failed' }
