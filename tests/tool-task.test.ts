@@ -77,3 +77,26 @@ test("accepts the initial state for a new run when no event has arrived yet", as
   expect(tool.state.value).toEqual(running);
   expect(tool.running.value).toBe(true);
 });
+
+test("keeps a task event delivered during the initial status read", async () => {
+  const failed: ToolTaskState = { ...running, status: "failed", updatedAt: 2 };
+  let resolveSnapshot!: (state: ToolTaskState) => void;
+  const snapshot = new Promise<ToolTaskState>((resolve) => {
+    resolveSnapshot = resolve;
+  });
+  vi.mocked(invoke).mockImplementation(async (command) =>
+    command === "tool_get_task_state" ? snapshot : null,
+  );
+  const tool = useToolTask("compress");
+  const mounting = lifecycle.mount!();
+  await vi.waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith("tool_get_task_state", { toolId: "compress" }),
+  );
+
+  await lifecycle.event!({ payload: failed });
+  resolveSnapshot(running);
+  await mounting;
+
+  expect(tool.state.value).toEqual(failed);
+  expect(tool.running.value).toBe(false);
+});
