@@ -58,11 +58,15 @@ export const useToolTask = <T>(toolId: string) => {
   };
 
   const start = async (url: string, params: Record<string, unknown>) => {
-    state.value = await invoke<ToolTaskState>("tool_start_task", {
+    const initialState = await invoke<ToolTaskState>("tool_start_task", {
       toolId,
       url,
       params,
     });
+    // 同一任务的事件可能先于启动响应到达，不能用旧快照盖掉已收到的状态。
+    if (state.value?.runId !== initialState.runId) {
+      state.value = initialState;
+    }
   };
 
   /** 终止后台任务：Rust 侧会杀掉进程树并把状态置为 cancelled */
