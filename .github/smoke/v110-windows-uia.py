@@ -34,9 +34,13 @@ def checksum(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 def control(label, kinds=None, timeout=24):
-    return wait(lambda: next((x for x in win.descendants()
-        if x.element_info.name.strip()==label and (kinds is None or x.element_info.control_type in kinds)
-        and x.is_enabled() and x.is_visible()), None), label, timeout)
+    def find():
+        matches=[x for x in win.descendants()
+            if x.element_info.name.strip()==label and (kinds is None or x.element_info.control_type in kinds)
+            and x.is_enabled()]
+        if matches:
+            return next((x for x in matches if not x.element_info.element.CurrentIsOffscreen),matches[0])
+    return wait(find,label,timeout)
 
 def show(label):
     return control(label)
@@ -59,6 +63,7 @@ def field(label,value):
     except Exception:
         pass
     x.set_focus()
+    wait(lambda: x.element_info.element.CurrentHasKeyboardFocus, 'edit focus')
     keyboard.send_keys('^a{BACKSPACE}'+str(value),with_spaces=True,with_tabs=True,pause=.005)
     wait(lambda: x.get_value()==str(value), 'input value accepted')
 
@@ -66,7 +71,7 @@ def boot(version):
     global app,win
     app=subprocess.Popen([str(exe)],cwd=str(home))
     win=desktop.window(title='YDL GUI',process=app.pid).wait('visible ready',timeout=55)
-    try: win.set_focus()
+    try: win.maximize(); win.set_focus()
     except Exception: pass
     show('v'+version)
     wait(db.is_file,'real app database')
