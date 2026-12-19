@@ -1,0 +1,161 @@
+name: Finalize verified v1.1.0 release
+on:
+  push:
+    branches: [ci/v110-finalize]
+    paths: [.github/workflows/v110-finalize.yml]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: finalize-v1-1-0
+jobs:
+  publish:
+    if: github.repository == 'imsyy/yt-dlp-gui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Confirm release gates, publish, and verify public distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re, time
+          from concurrent.futures import ThreadPoolExecutor
+          from urllib.parse import quote
+          from urllib.request import Request, HTTPRedirectHandler, build_opener
+          
+          class SafeRedirect(HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  new = super().redirect_request(req, fp, code, msg, headers, newurl)
+                  if new is not None and not newurl.startswith("https://api.github.com/"):
+                      new.remove_header("Authorization")
+                  return new
+          
+          repo = "imsyy/yt-dlp-gui"
+          api = "https://api.github.com/repos/" + repo
+          dl = "https://github.com/" + repo + "/releases/"
+          sha = "6bde558cce5c995729eb2ce5316a0fc1af7f838b"
+          rid, old_id, stable_id = 489064907, 905998701, 486103888
+          old_digest = "sha256:acc9b42e21cf1370cec4c608b4487c5b5deb52cbe53126de929a6ddca80ab7fc"
+          rels, asset = f"/releases/{rid}", "/releases/assets/"
+          manual = "## ✨ New\n\n- **Video compression** in the Toolbox, with presets and controls for quality, size, codecs and audio.\n- **Audio downloads** can keep multiple selected audio tracks and export to M4A (AAC).\n- **Playlist downloads** can use faster analysis for large lists, keep usable entries when analysis is incomplete, and save playlists in separate folders.\n- **Quick Download** remembers preferred frame rates, can preselect subtitles in the app language, and supports title replacement rules and default download modes.\n- Use an existing local or virtual-environment yt-dlp executable and choose your JavaScript runtime.\n\nFor M4A: **Quick Download Settings → Audio Only → Recode Format → M4A (AAC)**. When switching back to video, change Recode Format to **MP4** or **No Conversion** as well.\n\n## 🐛 Fixed\n\n- Video compression no longer overwrites an existing export. Failed or cancelled runs leave the source and existing files untouched.\n- Failed downloads retain their original task and logs if a retry cannot be saved.\n- Improved playlist selection, channel archive errors, temporary paths and download queue recovery.\n- Restored the Firefox extension's background startup and fixed managed yt-dlp selection on Windows ARM64.\n\n## 🌍 Localization\n\n- Added Turkish and Italian translations, corrected Slovak strings, and translated more format and subtitle labels."
+          expected = {"YDL.GUI-1.1.0-1.x86_64.rpm":[905998291,"sha256:3b4f8d86c811938fa5d86cc1e3476545d7ab35c498665a4f35a7646afaa586b9",12929057],"YDL.GUI-1.1.0-1.x86_64.rpm.sig":[905998367,"sha256:f7a139b1a1fb0548c1274742fcc429f3c376db1f4aee6427ad27795564e6f0e0",416],"YDL.GUI_1.1.0_aarch64.dmg":[905963072,"sha256:fa01e3b75b85e0c332708c4395a23e60d749c67ea24a527a3aefdcba55319207",10137891],"YDL.GUI_1.1.0_amd64.AppImage":[905998406,"sha256:e5f9932773b69c52ee0ad3d9b3f320d271a1bd6fe22339b41c29fb7107d390bf",90192376],"YDL.GUI_1.1.0_amd64.AppImage.sig":[905998625,"sha256:33f3cf35f5ae8ee84ec27ba31b7d765b303e17fcca5abf58f55823413f08ca10",420],"YDL.GUI_1.1.0_amd64.deb":[905998174,"sha256:cbbcb6acc1643cc75e12f89c15a286637deb9c49e5134345e47d9d3c846ee674",12926416],"YDL.GUI_1.1.0_amd64.deb.sig":[905998262,"sha256:35f927908dc460abdee81ef5ee84bfacb0b0ab9d1977b2e05aa1ed5d3c167535",412],"YDL.GUI_1.1.0_arm64-setup.exe":[905909305,"sha256:56ccc3d43c9a0a2f47bb729c5493bb4c798ff46e271a965f1ed00ab7c45abaee",6341324],"YDL.GUI_1.1.0_arm64-setup.exe.sig":[905909387,"sha256:67aeaccee68f64782594ab2aa56804c58024ba645f661af8eb69f0957bf9b72b",420],"YDL.GUI_1.1.0_arm64_en-US.msi":[905909159,"sha256:b330867e9246dc80b53f62f1a0391ba61a434b3ea55a3dc913de2c4399272bb6",9486336],"YDL.GUI_1.1.0_arm64_en-US.msi.sig":[905909256,"sha256:3ac17c0569d637796eabbed6beee1deed132a8efa28928ec161ba55a8591992f",420],"YDL.GUI_1.1.0_x64-setup.exe":[905871652,"sha256:81293b3e183ea66abc791d8ef154bfa88e19dadc02ae8d66eaf8635fbf80418f",7125706],"YDL.GUI_1.1.0_x64-setup.exe.sig":[905871722,"sha256:3fc7f048c02f07d6df96718ce039bc3adc0d89c8fb185ea52daa16d69fc3443c",416],"YDL.GUI_1.1.0_x64.dmg":[905936905,"sha256:b5d8ad5d00276f2be52a7ab8c4cf31a8d4ecfe703593710cbb9202199b354c99",10992985],"YDL.GUI_1.1.0_x64_en-US.msi":[905871531,"sha256:1895323f701bd6819ec89f42146b4d9776951bf783ef2ef43949ba784e71d9bf",10043392],"YDL.GUI_1.1.0_x64_en-US.msi.sig":[905871613,"sha256:a9277819d9c6db4e0380448a16ea8fbdc1b166332a4df91eb3d28e967f913d3e",416],"YDL.GUI_aarch64.app.tar.gz":[905963192,"sha256:4e8b76aff5f522a9dbbebfee83d674209b762291b0a25080f55169a83f50d416",10400964],"YDL.GUI_aarch64.app.tar.gz.sig":[905963274,"sha256:ed3d24fb2747197dc0d189a5e2e67f26457a76e207aef6805cddcc97a3315f16",404],"YDL.GUI_x64.app.tar.gz":[905937005,"sha256:cc31f097d4162091e8af8d09f845182817b8b1cb6d7a8908e6d17ee676c69611",11162299],"YDL.GUI_x64.app.tar.gz.sig":[905937106,"sha256:1b0f4c2676f8ea1e26183edb1ba5a0a7eeed31232cd6577d72acdf649f4fd042",404]}
+          
+          def call(path, *, method="GET", data=None, binary=False, auth=True, head=False):
+              url = path if path.startswith("https://") else api + path
+              assert not auth or url.startswith((api + "/", "https://uploads.github.com/repos/" + repo + "/releases/"))
+              h = {"User-Agent": "ydl-v110-finalize", "Accept": "application/octet-stream" if binary else "application/vnd.github+json"}
+              if auth:
+                  h["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
+                  h["X-GitHub-Api-Version"] = "2022-11-28"
+              if data is not None:
+                  h["Content-Type"] = "application/json"
+                  data = data if isinstance(data, bytes) else json.dumps(data).encode()
+              with build_opener(SafeRedirect()).open(Request(url, headers=h, data=data, method=method), timeout=45) as r:
+                  if head:
+                      return int(r.headers["Content-Length"])
+                  b = r.read()
+                  return b if binary else (json.loads(b) if b else None)
+          
+          def digest(b):
+              return "sha256:" + hashlib.sha256(b).hexdigest()
+          
+          def inventory(r, manifest_id, manifest_digest, extra=None):
+              a = {k["name"]: [k["id"], k["digest"], k["size"]] for k in r["assets"]}
+              assert r["id"] == rid and r["tag_name"] == "v1.1.0"
+              assert len(r["assets"]) == len(a) == len(expected) + 1 + bool(extra)
+              m = a.pop("latest.json")
+              assert m[:2] == [manifest_id, manifest_digest]
+              if extra:
+                  assert a.pop(extra)[:2] == [old_id, old_digest]
+              assert a == expected
+          
+          def public_check(mid, mhash, body=None):
+              for attempt in range(1, 9):
+                  try:
+                      live = call("/releases/latest", auth=False)
+                      inventory(live, mid, mhash)
+                      assert not live["draft"] and not live["prerelease"]
+                      if body is not None:
+                          assert live["body"] == body
+                      assert "compare/v1.0.1...v1.1.0" in live["body"]
+                      assert digest(call(dl+"latest/download/latest.json", binary=True, auth=False)) == mhash
+                      assert digest(call(dl+"download/v1.1.0/latest.json", binary=True, auth=False)) == mhash
+                      def check(entry):
+                          url = dl+"download/v1.1.0/"+quote(entry["name"])
+                          assert entry["browser_download_url"] == url
+                          assert call(url, method="HEAD", head=True, auth=False) == entry["size"]
+                      with ThreadPoolExecutor(max_workers=4) as pool:
+                          list(pool.map(check, live["assets"]))
+                      print(f"PUBLIC_V110_VERIFIED release={rid} manifest={mid} digest={mhash} assets={len(live['assets'])}", flush=True)
+                      return
+                  except Exception as exc:
+                      print(f"Public probe {attempt}: {type(exc).__name__}; {exc}", flush=True)
+                      if attempt == 8:
+                          raise
+                      time.sleep(12)
+          
+          assert call("/git/ref/tags/v1.1.0")["object"]["sha"] == sha
+          for run, run_sha in [(50485853327,sha),(50490485792,"4b1db4d7e44442af70607c457049e9cbfa1ea407"),(50483449467,"7da5698d708ed95598687029f5d3e502609e80f5")]:
+              meta = call(f"/actions/runs/{run}")
+              assert meta["conclusion"] == "success" and (run_sha is None or meta["head_sha"] == run_sha)
+              jobs = call(f"/actions/runs/{run}/jobs")["jobs"]
+              if run == 50485853327:
+                  assert len(jobs) == 6 and all(j["conclusion"] == "success" for j in jobs)
+              if run == 50490485792:
+                  assert {j["id"]:j["conclusion"] for j in jobs} == {155791816212:"success",155791994862:"success"}
+          
+          draft = call(rels)
+          if not draft["draft"]:
+              m = next(a for a in draft["assets"] if a["name"] == "latest.json")
+              assert m["id"] != old_id
+              public_check(m["id"], m["digest"])
+              raise SystemExit(0)
+          assert not draft["prerelease"]
+          assert call("/releases/latest", auth=False)["id"] == stable_id
+          inventory(draft, old_id, old_digest)
+          original = call(asset+str(old_id), binary=True)
+          assert digest(original) == old_digest
+          original_info = json.loads(original)
+          assert original_info["version"] == "1.1.0" and len(original_info["platforms"]) == 14
+          generated = call("/releases/generate-notes", method="POST", data={
+              "tag_name":"v1.1.0", "target_commitish":sha, "previous_tag_name":"v1.0.1"})["body"]
+          generated = "\n".join(s for s in generated.splitlines() if not re.search(r"/pull/116(?:\s|$)",s)
+                                and not s.startswith("* @imsyy made their first contribution"))
+          assert "compare/v1.0.1...v1.1.0" in generated and "/pull/113" in generated and "/pull/122" in generated
+          body = manual + "\n\n" + generated.strip()
+          new_info = {**original_info, "notes":manual}
+          fresh = (json.dumps(new_info, ensure_ascii=False, indent=2)+"\n").encode()
+          assert {k:v for k,v in json.loads(fresh).items() if k != "notes"} == {k:v for k,v in original_info.items() if k != "notes"}
+          
+          tmp, backup = "latest.v110-reviewed.json", "latest.v110-builder.json"
+          assert call(rels, method="PATCH", data={"body":body})["body"] == body
+          uploaded = call(f"https://uploads.github.com/repos/{repo}/releases/{rid}/assets?name={tmp}",
+                          method="POST", data=fresh)
+          mid = uploaded["id"]
+          mh = digest(fresh)
+          assert mid != old_id and uploaded["name"] == tmp and uploaded["digest"] == mh
+          assert call(asset+str(mid), binary=True) == fresh
+          try:
+              assert call(asset+str(old_id), method="PATCH", data={"name":backup})["name"] == backup
+              assert call(asset+str(mid), method="PATCH", data={"name":"latest.json"})["name"] == "latest.json"
+              updated = call(rels)
+              inventory(updated, mid, mh, backup)
+              assert updated["draft"] and updated["body"] == body
+              assert call(asset+str(mid), binary=True) == fresh
+          except Exception:
+              if call(asset+str(mid))["name"] == "latest.json":
+                  call(asset+str(mid), method="PATCH", data={"name":tmp})
+              if call(asset+str(old_id))["name"] == backup:
+                  call(asset+str(old_id), method="PATCH", data={"name":"latest.json"})
+              raise
+          call(asset+str(old_id), method="DELETE")
+          ready = call(rels)
+          inventory(ready, mid, mh)
+          assert ready["draft"] and ready["body"] == body
+          assert call("/releases/latest",auth=False)["id"] == stable_id
+          print(f"FINAL_DRAFT_VERIFIED latest.json={mid} digest={mh}", flush=True)
+          published = call(rels, method="PATCH", data={"draft":False,"prerelease":False,"make_latest":"true"})
+          assert published["id"] == rid and not published["draft"]
+          public_check(mid, mh, body)
+          PY
