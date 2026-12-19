@@ -49,10 +49,14 @@ export const useToolTask = <T>(toolId: string) => {
   };
 
   const refresh = async () => {
-    state.value = await invoke<ToolTaskState | null>("tool_get_task_state", { toolId });
-    // 上次运行被应用退出中断，提示用户为何可以重新执行
-    if (state.value?.status === "interrupted") {
-      window.$message.warning(t("toolbox.taskInterrupted"));
+    const previous = state.value;
+    const snapshot = await invoke<ToolTaskState | null>("tool_get_task_state", { toolId });
+    // 查询期间收到的新状态优先于旧快照。
+    if (state.value === previous) {
+      state.value = snapshot;
+      if (snapshot?.status === "interrupted") {
+        window.$message.warning(t("toolbox.taskInterrupted"));
+      }
     }
     await loadResult();
   };
