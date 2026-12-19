@@ -1,0 +1,46 @@
+name: Prepare isolated v1.0.1 updater test build
+on:
+  push:
+    branches: [ci/v110-upgrade-smoke]
+    paths: [.github/workflows/v110-stable-upgrade-input.yml]
+permissions:
+  contents: read
+jobs:
+  old-appimage:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9c072814a19375f99e765f552f189474293df0c0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install disposable build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libfuse2
+          npm install --global pnpm@11.25.0
+      - name: Build exact old source with staging endpoint only
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/v110-stable-upgrade-input"
+          mkdir -p "$stage"
+          test "$(git rev-parse HEAD)" = 9c072814a19375f99e765f552f189474293df0c0
+          test "$(pnpm --version)" = 11.25.0
+          cat > "$stage/override.json" <<'JSON'
+          {"bundle":{"createUpdaterArtifacts":false},"plugins":{"updater":{"endpoints":["https://127.0.0.1:18443/latest.json"]}}}
+          JSON
+          pnpm install --frozen-lockfile
+          pnpm exec tauri build --config "$stage/override.json" --bundles appimage
+          git diff --exit-code -- src src-tauri package.json pnpm-lock.yaml
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "$stage/stable.AppImage"
+          sha256sum "$stage/stable.AppImage"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v101-appimage-staging-only
+          path: ${{ runner.temp }}/v110-stable-upgrade-input/stable.AppImage
+          retention-days: 2
+          if-no-files-found: error
