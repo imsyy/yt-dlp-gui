@@ -59,13 +59,13 @@ def field(label,value):
     except Exception:
         pass
     x.set_focus()
-    keyboard.send_keys('^a'+str(value),with_spaces=True,with_tabs=True,pause=.005)
+    keyboard.send_keys('^a{BACKSPACE}'+str(value),with_spaces=True,with_tabs=True,pause=.005)
     wait(lambda: x.get_value()==str(value), 'input value accepted')
 
 def boot(version):
     global app,win
     app=subprocess.Popen([str(exe)],cwd=str(home))
-    win=desktop.window(title='YDL GUI',process=app.pid).wait('visible ready',timeout=55).wrapper_object()
+    win=desktop.window(title='YDL GUI',process=app.pid).wait('visible ready',timeout=55)
     try: win.set_focus()
     except Exception: pass
     show('v'+version)
@@ -138,6 +138,7 @@ try:
     print('Clear Failed preserved previous file',flush=True)
     action('Toolbox')
     action('Video Compress')
+    wait(lambda: any(c.element_info.control_type == 'Edit' and getattr(c,'get_value',lambda:None)() == str(source) for c in win.descendants()), 'seeded source restored')
     task=fresh(existing)
     assert 'err_compress_output_exists' in terminal(task[0],'failed')[2]
     assert checksum(existing)==existing_hash and not stage()
