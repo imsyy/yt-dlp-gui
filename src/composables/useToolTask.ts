@@ -49,20 +49,28 @@ export const useToolTask = <T>(toolId: string) => {
   };
 
   const refresh = async () => {
-    state.value = await invoke<ToolTaskState | null>("tool_get_task_state", { toolId });
-    // 上次运行被应用退出中断，提示用户为何可以重新执行
-    if (state.value?.status === "interrupted") {
-      window.$message.warning(t("toolbox.taskInterrupted"));
+    const previous = state.value;
+    const snapshot = await invoke<ToolTaskState | null>("tool_get_task_state", { toolId });
+    // 查询期间收到的新状态优先于旧快照。
+    if (state.value === previous) {
+      state.value = snapshot;
+      if (snapshot?.status === "interrupted") {
+        window.$message.warning(t("toolbox.taskInterrupted"));
+      }
     }
     await loadResult();
   };
 
   const start = async (url: string, params: Record<string, unknown>) => {
-    state.value = await invoke<ToolTaskState>("tool_start_task", {
+    const initialState = await invoke<ToolTaskState>("tool_start_task", {
       toolId,
       url,
       params,
     });
+    // 同一任务的事件可能先于启动响应到达，不能用旧快照盖掉已收到的状态。
+    if (state.value?.runId !== initialState.runId) {
+      state.value = initialState;
+    }
   };
 
   /** 终止后台任务：Rust 侧会杀掉进程树并把状态置为 cancelled */

@@ -128,6 +128,8 @@
     "err_input_file_not_found": "Input video file does not exist",
     "err_output_path_required": "Please specify an output file path",
     "err_same_input_output_path": "Output path cannot be the same as input file",
+    "err_compress_output_exists": "An output file already exists. Choose a different path.",
+    "err_save_compressed_video": "Could not save the compressed video",
     "err_run_ffmpeg": "Failed to run FFmpeg",
     "err_run_ffprobe": "Failed to run FFprobe",
     "err_ffprobe_failed": "Failed to probe video metadata",
