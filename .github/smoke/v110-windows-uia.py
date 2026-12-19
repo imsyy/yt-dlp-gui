@@ -136,7 +136,7 @@ try:
     wait(lambda:tasks()=={'smoke-completed':'completed'},'failed row removed, completed retained')
     assert checksum(existing)==existing_hash
     print('Clear Failed preserved previous file',flush=True)
-    action('Toolbox')
+    action('Tools',{'Button'})
     action('Video Compress')
     wait(lambda: any(c.element_info.control_type == 'Edit' and getattr(c,'get_value',lambda:None)() == str(source) for c in win.descendants()), 'seeded source restored')
     task=fresh(existing)
