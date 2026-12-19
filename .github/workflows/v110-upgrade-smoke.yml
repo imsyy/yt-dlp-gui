@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   stage:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 28
     permissions:
       contents: write
