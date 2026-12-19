@@ -16,9 +16,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: 22
+          python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
           name: unsigned-v110-windows-candidate
@@ -28,7 +28,7 @@ jobs:
       - name: Install test dependencies
         shell: pwsh
         run: |
-          npm install --prefix .github/smoke --no-audit --no-fund --save-exact playwright-core@1.55.0
+          python -m pip install pywinauto==0.6.8
           if ($LASTEXITCODE -ne 0) { throw 'Test dependency install failed' }
           if (-not (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)) {
             choco install ffmpeg -y --no-progress
@@ -48,5 +48,5 @@ jobs:
           if ($candidate.Count -ne 1) { throw 'Expected one NSIS candidate installer' }
           $env:YDL_CANDIDATE_INSTALLER = $candidate[0].FullName
           Get-FileHash -Algorithm SHA256 $env:YDL_CANDIDATE_INSTALLER
-          node .github/smoke/v110-windows.mjs
+          python -X utf8 .github/smoke/v110-windows-uia.py
           if ($LASTEXITCODE -ne 0) { throw 'Windows application smoke failed' }
