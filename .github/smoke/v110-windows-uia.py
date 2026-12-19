@@ -1,6 +1,7 @@
 import hashlib, json, os, sqlite3, subprocess, time, traceback
 from pathlib import Path
 from pywinauto import Desktop, keyboard
+import win32clipboard
 
 temp=Path(os.environ['RUNNER_TEMP'])
 folder=temp/'YDL 压制验收'
@@ -62,10 +63,33 @@ def field(label,value):
         x.iface_scroll_item.ScrollIntoView()
     except Exception:
         pass
+    expected=str(value)
     x.set_focus()
     wait(lambda: x.element_info.element.CurrentHasKeyboardFocus, 'edit focus')
-    keyboard.send_keys('^a{BACKSPACE}'+str(value),with_spaces=True,with_tabs=True,pause=.005)
-    wait(lambda: x.get_value()==str(value), 'input value accepted')
+    try:
+        x.iface_value.SetValue(expected)
+        wait(lambda: x.get_value()==expected, 'accessibility value accepted', 2)
+        return
+    except Exception:
+        pass
+    # Use the real focused field and paste Unicode paths without per-character key injection.
+    x.set_focus()
+    wait(lambda: x.element_info.element.CurrentHasKeyboardFocus, 'paste focus')
+    if expected:
+        win32clipboard.OpenClipboard()
+        try:
+            win32clipboard.EmptyClipboard()
+            win32clipboard.SetClipboardText(expected, win32clipboard.CF_UNICODETEXT)
+        finally:
+            win32clipboard.CloseClipboard()
+        keyboard.send_keys('^a^v',pause=.08)
+    else:
+        keyboard.send_keys('^a{BACKSPACE}',pause=.08)
+    try:
+        wait(lambda: x.get_value()==expected, 'input value accepted')
+    except Exception:
+        print('Edit value readback:', repr(x.get_value()), 'expected', repr(expected), flush=True)
+        raise
 
 def boot(version):
     global app,win
