@@ -22,7 +22,6 @@ const url = ref("");
 const batchInput = ref("");
 const batchParsing = ref(false);
 const showQuickSettings = ref(false);
-const fastPlaylist = ref(false);
 const BATCH_LIMIT = 50;
 
 /**
@@ -281,7 +280,7 @@ const handleSearch = async (): Promise<void> => {
   }
   if (!ensureQuickDownloadConfigured()) return;
   const quick = settingStore.homeDownloadBehavior === "quick";
-  const fastPlaylistMode = !quick && fastPlaylist.value;
+  const fastPlaylistMode = !quick && settingStore.fastPlaylistAnalysis;
   const preparingTaskId = quick ? await createPreparingTask(trimmedUrl) : undefined;
   if (preparingTaskId) await router.push({ name: "downloads" });
   const fetchedData = await videoStore.fetchVideoInfo(trimmedUrl, {
@@ -322,7 +321,7 @@ const handleBatchSearch = async (): Promise<void> => {
   if (!ensureQuickDownloadConfigured()) return;
 
   const quick = settingStore.homeDownloadBehavior === "quick";
-  const fastPlaylistMode = !quick && fastPlaylist.value;
+  const fastPlaylistMode = !quick && settingStore.fastPlaylistAnalysis;
   batchParsing.value = true;
   let succeededCount = 0;
   let incompleteCount = 0;
@@ -508,19 +507,6 @@ const handleBatchSearch = async (): Promise<void> => {
           </div>
         </Transition>
       </div>
-      <n-flex
-        v-if="settingStore.homeDownloadBehavior === 'pending'"
-        vertical
-        align="center"
-        :size="4"
-      >
-        <n-checkbox v-model:checked="fastPlaylist" :disabled="isBusy" size="small">
-          {{ $t("home.fastPlaylistAnalysis") }}
-        </n-checkbox>
-        <n-text v-if="fastPlaylist" depth="3" style="font-size: 12px; text-align: center">
-          {{ $t("home.fastPlaylistAnalysisHint") }}
-        </n-text>
-      </n-flex>
       <n-flex :size="8" justify="center">
         <n-button size="small" strong secondary round @click="handlePaste">
           <template #icon>
