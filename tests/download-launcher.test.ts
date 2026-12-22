@@ -168,6 +168,20 @@ test("the launcher delegates queued submissions and never starts a second proces
   expect(invoke).not.toHaveBeenCalledWith("start_download", expect.anything());
 });
 
+test("queues a clip near the end with no explicit end time", async () => {
+  vi.mocked(invoke).mockResolvedValue({ installed: true, runnable: true });
+  const item = createItem({
+    startTime: new Date(2026, 0, 1, 0, 0, 45).getTime(),
+  });
+  expect(await useDownloadLauncher().launchDownload(item)).toBe("started");
+  expect(addTask).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      params: expect.objectContaining({ startTime: 45, endTime: null }),
+    }),
+    undefined,
+  );
+});
+
 test.each([undefined, false, true])(
   "the launcher preserves the optional keyframe-cut choice: %s",
   async (forceKeyframesAtCuts) => {
