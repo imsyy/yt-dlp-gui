@@ -30,6 +30,7 @@ export const useSettingStore = defineStore(
     /** 首页输入模式与解析后的处理方式 */
     const homeMode = ref<HomeMode>("standard");
     const homeDownloadBehavior = ref<HomeDownloadBehavior>("pending");
+    const fastPlaylistAnalysis = ref(false);
 
     /** 快速下载默认参数 */
     const quickDownloadMode = ref<"default" | "video" | "audio">("default");
@@ -169,6 +170,7 @@ export const useSettingStore = defineStore(
       themeMode,
       homeMode,
       homeDownloadBehavior,
+      fastPlaylistAnalysis,
       quickDownloadMode,
       quickMaxHeight,
       quickPreferredFps,

@@ -217,6 +217,19 @@ watch(
     <n-card :title="$t('settings.downloadOptions')" size="small" class="section-card">
       <n-flex vertical :size="12">
         <div class="info-list">
+          <div>
+            <div class="info-row">
+              <span class="info-label">{{ $t("home.fastPlaylistAnalysis") }}</span>
+              <n-switch
+                v-model:value="settingStore.fastPlaylistAnalysis"
+                :aria-label="$t('home.fastPlaylistAnalysis')"
+                aria-describedby="fast-playlist-analysis-hint"
+              />
+            </div>
+            <n-text id="fast-playlist-analysis-hint" depth="3" class="option-hint">
+              {{ $t("home.fastPlaylistAnalysisHint") }}
+            </n-text>
+          </div>
           <div class="info-row">
             <span class="info-label">{{ $t("settings.playlistSubfolders") }}</span>
             <n-switch v-model:value="settingStore.playlistSubfolders" />
@@ -413,6 +426,11 @@ watch(
     order: 2;
     flex-shrink: 0;
   }
+}
+
+.option-hint {
+  display: block;
+  font-size: 12px;
 }
 
 .info-label {
