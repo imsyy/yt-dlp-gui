@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { useSettingStore } from "@/stores/setting";
 import { getCodecKey, selectPreferredAudioFormat } from "@/utils/formats";
+import { remapPlaylistSelection } from "@/utils/playlist";
 import type { FetchedVideoData, PendingItem, VideoFormat, VideoInfo } from "@/types";
 
 const generateId = () => `pd_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -158,11 +159,25 @@ export const usePendingStore = defineStore("pending", () => {
    *
    * @param id 待下载项 ID
    * @param data 重新解析获得的视频数据
+   * @returns 是否有原选中项目无法保留，需要用户确认
    */
-  const refresh = (id: string, data: FetchedVideoData): void => {
+  const refresh = (id: string, data: FetchedVideoData): boolean => {
     const item = items.value.find((i) => i.id === id);
-    if (!item) return;
+    if (!item) return false;
     const wasPlaylist = item.isPlaylist;
+    // An empty/failed playlist analysis can look like a single video.
+    // Never turn a pending playlist into an unrelated single download.
+    if (wasPlaylist && !data.isPlaylist) {
+      item.playlistEntries = [];
+      item.selectedPlaylistItems = [];
+      return true;
+    }
+    const previousSelection = item.selectedPlaylistItems;
+    const retainedSelection = remapPlaylistSelection(
+      item.playlistEntries,
+      data.playlistEntries,
+      previousSelection,
+    );
     const selectedVideo = item.selectedVideoFormat;
     const selectedAudio = item.selectedAudioFormat.split("+");
     item.url = data.url;
@@ -174,11 +189,7 @@ export const usePendingStore = defineStore("pending", () => {
     item.playlistIncomplete = data.playlistIncomplete;
     item.playlistOverview = data.playlistOverview;
     const indices = data.playlistEntries.map((entry, i) => entry.playlist_index ?? i + 1);
-    item.selectedPlaylistItems = data.isPlaylist
-      ? wasPlaylist
-        ? item.selectedPlaylistItems.filter((index) => indices.includes(index))
-        : indices
-      : [];
+    item.selectedPlaylistItems = data.isPlaylist ? (wasPlaylist ? retainedSelection : indices) : [];
     item.selectedVideoFormat = data.videoFormats.some(
       (format) => format.format_id === selectedVideo,
     )
@@ -192,6 +203,7 @@ export const usePendingStore = defineStore("pending", () => {
       : data.isPlaylist
         ? ""
         : (data.audioFormats[0]?.format_id ?? "");
+    return wasPlaylist && retainedSelection.length < previousSelection.length;
   };
 
   /**

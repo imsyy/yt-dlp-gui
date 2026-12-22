@@ -74,6 +74,7 @@
     "playlistPart": "第 {n} P",
     "setDownloadDirFirst": "请先设置下载目录",
     "refreshSuccess": "刷新成功",
+    "playlistSelectionChanged": "部分播放列表项目已变化，请确认选择。",
     "startDownloadFailed": "启动下载失败",
     "audioOnly": "仅音频",
     "videoOnly": "仅视频",

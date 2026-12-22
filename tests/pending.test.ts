@@ -3,6 +3,7 @@ import { createPinia, disposePinia, setActivePinia } from "pinia";
 import { createPersistedState } from "pinia-plugin-persistedstate";
 import { useSettingStore } from "@/stores/setting";
 import { createPendingItem, usePendingStore } from "@/stores/pending";
+import { getPlaylistDownloadOptions } from "@/utils/playlist";
 import { normalizeTaskParams } from "@/utils/taskParams";
 import type { FetchedVideoData, VideoFormat } from "@/types";
 
@@ -88,6 +89,7 @@ test("refresh retains selected formats and playlist entries when they remain ava
     isPlaylist: true,
     playlistEntries: [2, 5, 7].map((index) => ({
       id: String(index),
+      selectionKey: String(index),
       title: String(index),
       url: "",
       duration: 60,
@@ -310,7 +312,9 @@ test("refresh updates the incomplete playlist indicator without replacing the se
   const playlist = {
     ...data,
     isPlaylist: true,
-    playlistEntries: [{ id: "3", title: "Three", url: "", duration: 60, playlist_index: 3 }],
+    playlistEntries: [
+      { id: "3", selectionKey: "three", title: "Three", url: "", duration: 60, playlist_index: 3 },
+    ],
   };
   const id = store.add({ ...playlist, playlistIncomplete: true });
   expect(store.activeItem?.playlistIncomplete).toBe(true);
@@ -366,8 +370,15 @@ test("full refresh clears playlist overview and preserves selected entry numbers
     playlistOverview: true,
     isPlaylist: true,
     playlistEntries: [
-      { id: "one", title: "One", duration: 60, url: "", playlist_index: 1 },
-      { id: "three", title: "Three", duration: 60, url: "", playlist_index: 3 },
+      { id: "one", selectionKey: "one", title: "One", duration: 60, url: "", playlist_index: 1 },
+      {
+        id: "three",
+        selectionKey: "three",
+        title: "Three",
+        duration: 60,
+        url: "",
+        playlist_index: 3,
+      },
     ],
   };
   const id = store.add(overview);
@@ -375,4 +386,45 @@ test("full refresh clears playlist overview and preserves selected entry numbers
   store.refresh(id, { ...overview, playlistOverview: false });
   expect(store.activeItem?.playlistOverview).toBe(false);
   expect(store.activeItem?.selectedPlaylistItems).toEqual([3]);
+});
+
+test("refresh tracks the selected video after insertion and clears replaced positions", () => {
+  const store = usePendingStore();
+  const playlist = (...ids: string[]): FetchedVideoData => ({
+    ...data,
+    isPlaylist: true,
+    playlistEntries: ids.map((id, i) => ({
+      id,
+      selectionKey: id,
+      title: id,
+      url: "",
+      duration: 60,
+      playlist_index: i + 1,
+    })),
+  });
+  const id = store.add(playlist("A", "B"));
+  store.activeItem!.selectedPlaylistItems = [2];
+  expect(store.refresh(id, playlist("NEW", "A", "B"))).toBe(false);
+  expect(store.activeItem!.selectedPlaylistItems).toEqual([3]);
+  expect(
+    getPlaylistDownloadOptions(true, store.activeItem!.selectedPlaylistItems)?.playlistItems,
+  ).toBe("3");
+  expect(store.refresh(id, playlist("NEW", "A", "C"))).toBe(true);
+  expect(store.activeItem!.selectedPlaylistItems).toEqual([]);
+  expect(getPlaylistDownloadOptions(true, store.activeItem!.selectedPlaylistItems)).toBeNull();
+});
+
+test("a playlist refresh returning a single item cannot enable a single download", () => {
+  const store = usePendingStore();
+  const id = store.add({
+    ...data,
+    isPlaylist: true,
+    playlistEntries: [{ id: "B", selectionKey: "B", title: "B", url: "", duration: 60 }],
+  });
+  expect(store.refresh(id, data)).toBe(true);
+  expect(store.activeItem).toMatchObject({
+    isPlaylist: true,
+    playlistEntries: [],
+    selectedPlaylistItems: [],
+  });
 });

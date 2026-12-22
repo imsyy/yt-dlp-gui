@@ -112,8 +112,9 @@ const handleRefresh = async () => {
   if (!item) return;
   const data = await videoStore.fetchVideoInfo(item.url, { customArgs: item.customArgs });
   if (data) {
-    pendingStore.refresh(item.id, data);
-    window.$message.success(t("detail.refreshSuccess"));
+    const selectionChanged = pendingStore.refresh(item.id, data);
+    if (selectionChanged) window.$message.warning(t("detail.playlistSelectionChanged"));
+    else window.$message.success(t("detail.refreshSuccess"));
   }
 };
 
@@ -235,7 +236,7 @@ const handleDownload = async () => {
             <n-flex vertical :size="6">
               <n-checkbox
                 v-for="(entry, index) in activeItem.playlistEntries"
-                :key="entry.id"
+                :key="entry.playlist_index ?? index + 1"
                 :value="entry.playlist_index ?? index + 1"
                 :label="`P${entry.playlist_index ?? index + 1} ${entry.title}`"
               />
