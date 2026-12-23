@@ -104,6 +104,9 @@ test("fast playlist analysis keeps remote entries and original item numbers", as
     }),
   );
   expect(result?.playlistEntries.map((entry) => entry.playlist_index)).toEqual([2, 9]);
+  expect(result?.playlistEntries[0].selectionKey).toBe(
+    JSON.stringify(["url", "https://example.com/first", "first"]),
+  );
   expect(result?.playlistOverview).toBe(true);
   expect(result?.playlistIncomplete).toBe(false);
   expect(result?.videoFormats).toEqual([]);
@@ -118,4 +121,14 @@ test("enabling fast playlists does not mark a single video as an overview", asyn
     "fetch_video_info",
     expect.objectContaining({ fastPlaylist: false }),
   );
+});
+
+test("does not use a generated display ID as a playlist selection identity", async () => {
+  vi.mocked(invoke).mockResolvedValue({
+    info: { _type: "playlist", entries: [{ title: "Unknown" }] },
+    playlistIncomplete: false,
+  });
+  const result = await useVideoStore().fetchVideoInfo("https://example.com/collection");
+  expect(result?.playlistEntries[0].id).toBe("1");
+  expect(result?.playlistEntries[0].selectionKey).toBeUndefined();
 });

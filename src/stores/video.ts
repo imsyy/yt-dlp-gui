@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { invoke } from "@tauri-apps/api/core";
 import { showErrorDialog } from "@/utils/format";
-import { filterPlaylistEntries } from "@/utils/playlist";
+import { filterPlaylistEntries, getPlaylistEntryKey } from "@/utils/playlist";
 import { compareAudioFormats } from "@/utils/formats";
 import { compareVideoFormats } from "@/utils/normalizer";
 import { useSettingStore } from "@/stores/setting";
@@ -95,6 +95,7 @@ export const useVideoStore = defineStore("video", () => {
         isPlaylist = true;
         playlistEntries = entries.map((e, i) => ({
           id: e.id || String(i + 1),
+          selectionKey: getPlaylistEntryKey(e),
           title: e.title || i18n.global.t("detail.playlistPart", { n: i + 1 }),
           duration: e.duration ?? null,
           url: e.url || "",

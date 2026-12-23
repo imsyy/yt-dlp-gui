@@ -1,5 +1,10 @@
 import { test, expect } from "vitest";
-import { filterPlaylistEntries, getPlaylistDownloadOptions } from "@/utils/playlist";
+import {
+  filterPlaylistEntries,
+  getPlaylistDownloadOptions,
+  getPlaylistEntryKey,
+  remapPlaylistSelection,
+} from "@/utils/playlist";
 
 test("filterPlaylistEntries removes unavailable playlist entries", () => {
   const availableEntry = { id: "video-1", title: "Available video", playlist_index: 2 };
@@ -69,4 +74,30 @@ test("combines adjacent choices without downloading omitted indices", () => {
 test("keeps a large contiguous selection below process argument limits", () => {
   const selected = Array.from({ length: 10_000 }, (_, i) => i + 1);
   expect(getPlaylistDownloadOptions(true, selected)?.playlistItems).toBe("1:10000");
+});
+
+test("flat and fully analyzed entries share a real identity, but not a generated position", () => {
+  expect(getPlaylistEntryKey({ id: "B", ie_key: "Youtube", url: "https://example.com/B" })).toBe(
+    getPlaylistEntryKey({ id: "B", extractor_key: "youtube", url: "https://cdn.example.com/B" }),
+  );
+  expect(getPlaylistEntryKey({ id: "", url: "" })).toBeUndefined();
+  expect(getPlaylistEntryKey({ id: "B", ie_key: "Other", url: "" })).not.toBe(
+    getPlaylistEntryKey({ id: "B", ie_key: "Youtube", url: "" }),
+  );
+});
+
+test("ambiguous duplicate changes and missing identities require reselection", () => {
+  const entries = (...keys: (string | undefined)[]) =>
+    keys.map((selectionKey, i) => ({
+      id: String(i),
+      title: "",
+      duration: null,
+      url: "",
+      selectionKey,
+      playlist_index: i + 1,
+    }));
+  expect(remapPlaylistSelection(entries("B", "B"), entries("B", "B"), [2])).toEqual([2]);
+  expect(remapPlaylistSelection(entries("B", "B"), entries("NEW", "B", "B"), [2])).toEqual([]);
+  expect(remapPlaylistSelection(entries(undefined), entries(undefined), [1])).toEqual([]);
+  expect(remapPlaylistSelection(entries("A", "B"), entries("NEW", "A", "B"), [])).toEqual([]);
 });

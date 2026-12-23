@@ -74,6 +74,7 @@
     "playlistPart": "Part {n}",
     "setDownloadDirFirst": "Please set a download directory first",
     "refreshSuccess": "Refreshed successfully",
+    "playlistSelectionChanged": "Some playlist items changed. Please review your selection.",
     "startDownloadFailed": "Failed to start download",
     "audioOnly": "Audio Only",
     "videoOnly": "Video Only",

@@ -74,6 +74,7 @@
     "playlistPart": "第 {n} P",
     "setDownloadDirFirst": "請先設定下載目錄",
     "refreshSuccess": "重新整理成功",
+    "playlistSelectionChanged": "部分播放清單項目已變更，請確認選擇。",
     "startDownloadFailed": "啟動下載失敗",
     "audioOnly": "僅音訊",
     "videoOnly": "僅影片",

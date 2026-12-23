@@ -261,6 +261,10 @@ export interface PendingItem extends FetchedVideoData {
 
 export interface PlaylistEntry {
   _type?: string;
+  ie_key?: string;
+  extractor_key?: string;
+  webpage_url?: string;
+  selectionKey?: string;
   playlist_index?: number | null;
   id: string;
   title: string;
