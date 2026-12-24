@@ -1,0 +1,63 @@
+name: Test AppImage external tools (#132)
+on:
+  push:
+    branches: [test/appimage-external-tool-132]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/packaging/prepare-linuxdeploy.sh
+      - name: Build unsigned trial packages
+        env:
+          LINUXDEPLOY_EXCLUDED_LIBRARIES: "libwayland-*.so*"
+        run: pnpm tauri build --target x86_64-unknown-linux-gnu --bundles appimage,deb --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Preserve existing Wayland guard
+        run: |
+          appdir="src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/YDL GUI.AppDir"
+          test -d "$appdir"
+          test -z "$(find "$appdir" -name 'libwayland-*.so*' -print)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trial-packages
+          path: |
+            src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+            src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb
+          if-no-files-found: error
+          retention-days: 3
+  smoke:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: trial-packages
+          path: trial-packages
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install test host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webkit2gtk-driver xvfb xauth ffmpeg libgnutls28-dev libayatana-appindicator3-1
+          cargo install tauri-driver --locked
+      - name: Test actual stock and candidate application IPC
+        run: |
+          dbus-run-session -- xvfb-run -a python3 scripts/packaging/test-appimage-external-tools-ci.py
