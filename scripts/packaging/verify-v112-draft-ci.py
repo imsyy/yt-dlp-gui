@@ -61,7 +61,7 @@ def api(path, *, binary=None):
     # Every repository API request is explicitly GET. Never expose or use signing secrets.
     assert path.startswith(f"repos/{REPO}/"), path
     cmd = ["gh", "api", "--method", "GET", "--hostname", "github.com",
-           "-H", "Accept: application/octet-stream" if binary else "Accept: application/vnd.github+json",
+           "-H", "Accept: application/octet-stream" if binary is not None and "/releases/assets/" in path else "Accept: application/vnd.github+json",
            "-H", "X-GitHub-Api-Version: 2022-11-28", path]
     if binary is not None:
         with pathlib.Path(binary).open("wb") as out:
