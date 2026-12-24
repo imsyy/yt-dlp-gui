@@ -1,0 +1,68 @@
+name: Test macOS Intel to ARM64
+on:
+  push:
+    branches:
+      - test/macos-intel-arm64-fallback
+
+permissions:
+  contents: read
+
+jobs:
+  cross-build:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify Intel host
+        shell: bash
+        run: |
+          test "$(uname -m)" = x86_64
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cross-build app and DMG (artifact only)
+        run: pnpm exec tauri build --target aarch64-apple-darwin --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Verify cross-built app and mounted DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="src-tauri/target/aarch64-apple-darwin/release/bundle"
+          check_app() {
+            local app="$1"
+            local exe
+            test -s "$app/Contents/_CodeSignature/CodeResources"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            exe="$(/usr/libexec/PlistBuddy -c "Print CFBundleExecutable" "$app/Contents/Info.plist")"
+            file "$app/Contents/MacOS/$exe"
+            test "$(lipo -archs "$app/Contents/MacOS/$exe")" = arm64
+          }
+          check_app "$bundle/macos/YDL GUI.app"
+          shopt -s nullglob
+          images=("$bundle"/dmg/*.dmg)
+          test "${#images[@]}" -eq 1
+          hdiutil verify "${images[0]}"
+          mount="$(mktemp -d)"
+          trap 'hdiutil detach "$mount" || true; rmdir "$mount" || true' EXIT
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "${images[0]}"
+          check_app "$mount/YDL GUI.app"
+      - name: Upload trial artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-intel-cross-aarch64-apple-darwin
+          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 3
