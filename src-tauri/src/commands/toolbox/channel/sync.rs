@@ -410,7 +410,7 @@ pub async fn channel_sync_start(
             );
             args.push(target_url.clone());
 
-            let mut cmd = tokio::process::Command::new(&ytdlp_path);
+            let mut cmd = crate::platform::external_tool::command(&ytdlp_path);
             cmd.args(&args)
                 .env("PYTHONUTF8", "1")
                 .env("PYTHONIOENCODING", "utf-8")

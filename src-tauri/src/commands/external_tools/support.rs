@@ -200,7 +200,7 @@ pub(super) async fn verify_executable(path: &Path, version_arg: &str) -> Result<
 }
 
 async fn probe_version(path: &Path, version_arg: &str, tool: &str) -> Result<String, String> {
-    let mut command = tokio::process::Command::new(path);
+    let mut command = crate::platform::external_tool::command(path);
     command
         .arg(version_arg)
         .env("PYTHONUTF8", "1")

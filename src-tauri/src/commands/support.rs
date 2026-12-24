@@ -74,7 +74,7 @@ pub async fn run_ytdlp_capture(
         return Err("err_ytdlp_not_installed".to_string());
     }
 
-    let mut cmd = tokio::process::Command::new(&ytdlp_path);
+    let mut cmd = crate::platform::external_tool::command(&ytdlp_path);
     cmd.args(&args)
         .env("PYTHONUTF8", "1")
         .env("PYTHONIOENCODING", "utf-8")

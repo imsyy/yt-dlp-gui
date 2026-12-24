@@ -49,7 +49,7 @@ pub async fn start_download(
     full_args.push(filepath_file.clone());
 
     // 启动 yt-dlp 子进程
-    let mut cmd = tokio::process::Command::new(&ytdlp_path);
+    let mut cmd = crate::platform::external_tool::command(&ytdlp_path);
     cmd.args(&full_args)
         .env("PYTHONUTF8", "1")
         .env("PYTHONIOENCODING", "utf-8");

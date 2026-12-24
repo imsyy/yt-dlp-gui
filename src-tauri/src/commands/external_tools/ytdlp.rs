@@ -108,7 +108,7 @@ pub async fn update_ytdlp(app: AppHandle) -> Result<String, String> {
 
     emit_tool_progress(&app, "yt-dlp", "update", "updating", None);
 
-    let mut cmd = tokio::process::Command::new(&ytdlp_path);
+    let mut cmd = crate::platform::external_tool::command(&ytdlp_path);
     // 系统版本使用其内置更新器；非 stable 通道用 --update-to 切换并更新，
     // stable 通道保持原来的 -U 行为。
     let channel = utils::get_ytdlp_channel();

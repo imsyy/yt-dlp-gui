@@ -82,7 +82,7 @@ pub(super) async fn probe_media(app: &AppHandle, input_path: &str) -> Result<Med
         .unwrap_or(0);
 
     let ffprobe_path = require_ffprobe_path(app)?;
-    let mut cmd = tokio::process::Command::new(&ffprobe_path);
+    let mut cmd = crate::platform::external_tool::command(&ffprobe_path);
     cmd.args([
         "-v",
         "quiet",
@@ -252,7 +252,7 @@ fn platform_hw_candidates() -> &'static [(&'static str, &'static str, &'static s
 
 /// 对单个硬件编码器执行极轻量的 1 帧探活，确认当前设备驱动与硬件真实可用
 async fn probe_single_hw_encoder(ffmpeg_path: &Path, encoder: &str) -> bool {
-    let mut cmd = tokio::process::Command::new(ffmpeg_path);
+    let mut cmd = crate::platform::external_tool::command(ffmpeg_path);
     cmd.args([
         "-v",
         "error",
@@ -295,7 +295,7 @@ pub async fn tool_get_video_encoders(app: AppHandle) -> Result<AvailableVideoEnc
         }
     }
 
-    let mut cmd = tokio::process::Command::new(&ffmpeg_path);
+    let mut cmd = crate::platform::external_tool::command(&ffmpeg_path);
     cmd.args(["-hide_banner", "-encoders"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -416,7 +416,7 @@ pub(super) async fn run_ffmpeg_with_progress(
     let mut full_args = vec!["-progress".to_string(), "pipe:1".to_string(), "-nostats".to_string()];
     full_args.extend(args);
 
-    let mut cmd = tokio::process::Command::new(&ffmpeg_path);
+    let mut cmd = crate::platform::external_tool::command(&ffmpeg_path);
     cmd.args(&full_args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
