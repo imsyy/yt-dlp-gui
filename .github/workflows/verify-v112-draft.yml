@@ -1,0 +1,73 @@
+name: Verify exact v1.1.2 draft
+on:
+  push:
+    branches: [test/v112-draft-verification]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # GitHub only exposes draft releases with push access. All API calls in
+    # the verifier are GET; no release/tag/asset write or publication.
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install validation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y 7zip rpm rpm2cpio cpio libsodium23
+          mkdir -p "$RUNNER_TEMP/minisign-0.12"
+          curl --fail --location --silent --show-error --retry 2 https://deb.debian.org/debian/pool/main/m/minisign/minisign_0.12-1_amd64.deb -o "$RUNNER_TEMP/minisign.deb"
+          echo "4a3f9611a0e363e5c574129dc0195ba951c6be4b8f7ac13d64880000e3b22ebe  $RUNNER_TEMP/minisign.deb" | sha256sum -c -
+          dpkg-deb -x "$RUNNER_TEMP/minisign.deb" "$RUNNER_TEMP/minisign-0.12"
+      - name: Verify exact release matrix, draft assets, signatures, selectors and package contents
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MINISIGN: ${{ runner.temp }}/minisign-0.12/usr/bin/minisign
+        run: python3 scripts/packaging/verify-v112-draft-ci.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v112-draft-verification
+          path: verification/report.json
+          if-no-files-found: error
+          retention-days: 7
+  linux-upgrade:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: v112-draft-verification
+          path: verification
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-x86_64-unknown-linux-gnu
+          path: candidate
+          github-token: ${{ github.token }}
+          run-id: 51629590768
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install isolated GUI smoke dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webkit2gtk-driver xvfb xauth ffmpeg libgnutls28-dev libayatana-appindicator3-1
+          cargo install tauri-driver --locked
+      - name: Verify actual same-path AppImage cover upgrade and IPC
+        run: dbus-run-session -- xvfb-run -a python3 scripts/packaging/test-v112-appimage-upgrade-ci.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v112-linux-upgrade-smoke
+          path: verification/linux-upgrade.json
+          if-no-files-found: error
+          retention-days: 7
