@@ -1,0 +1,82 @@
+name: Prepare v1.1.2 release draft
+
+on:
+  push:
+    branches:
+      - ci/prepare-v1.1.2
+
+permissions:
+  contents: write
+  actions: write
+  pull-requests: read
+
+concurrency:
+  group: prepare-v1.1.2
+
+jobs:
+  prepare:
+    if: github.repository == 'imsyy/yt-dlp-gui' && github.ref == 'refs/heads/ci/prepare-v1.1.2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify approved release commit, tag and checks, then dispatch existing Release
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const assert = require('node:assert/strict');
+            const { owner, repo } = context.repo;
+            const expected = '2eb296ed97dd391f09e74d7679117a643d11edfc';
+            const version = '1.1.2';
+            const tag = 'v' + version;
+            const tagRef = 'tags/' + tag;
+
+            const master = await github.rest.git.getRef({ owner, repo, ref: 'heads/master' });
+            assert.equal(master.data.object.sha, expected, 'master SHA changed');
+            const pr = (await github.rest.pulls.get({ owner, repo, pull_number: 133 })).data;
+            assert.equal(pr.merged, true);
+            assert.equal(pr.merge_commit_sha, expected);
+            assert.equal(pr.head.sha, '2f9aa50333e2cf411bebf96c7a5f754fbd036de4');
+            for (const [run_id, head_sha] of [
+              [51529846562, '2ca6eb2790817b5529c479e31d3324161f1364ea'],
+              [51628463391, pr.head.sha],
+              [51628463173, pr.head.sha]
+            ]) {
+              const run = (await github.rest.actions.getWorkflowRun({ owner, repo, run_id })).data;
+              assert.equal(run.head_sha, head_sha);
+              assert.equal(run.status, 'completed');
+              assert.equal(run.conclusion, 'success');
+            }
+
+            async function read(path) {
+              const res = (await github.rest.repos.getContent({ owner, repo, path, ref: expected })).data;
+              assert.equal(res.type, 'file');
+              return Buffer.from(res.content, 'base64').toString('utf8');
+            }
+            for (const path of ['package.json', 'src-tauri/tauri.conf.json']) {
+              assert.equal(JSON.parse(await read(path)).version, version, path);
+            }
+            const cargo = (await read('src-tauri/Cargo.toml')).split(/^\[/m).find(s => s.startsWith('package]'));
+            const lock = (await read('src-tauri/Cargo.lock')).split(/^\[\[package\]\]/m)
+              .filter(s => /^name\s*=\s*"yt-dlp-gui"\s*$/m.test(s));
+            assert.equal(lock.length, 1);
+            for (const s of [cargo, lock[0]]) assert.equal(s.match(/^version\s*=\s*"([^"]+)"\s*$/m)?.[1], version);
+
+            const latest = (await github.rest.repos.getLatestRelease({ owner, repo })).data;
+            assert.equal(latest.tag_name, 'v1.1.1');
+            const releases = await github.paginate(github.rest.repos.listReleases, { owner, repo, per_page: 100 });
+            assert(!releases.some(release => release.tag_name === tag), 'release already exists');
+            try {
+              await github.rest.git.getRef({ owner, repo, ref: tagRef });
+              throw new Error('Tag already exists; inspect before retrying');
+            } catch (e) {
+              if (e.status !== 404) throw e;
+            }
+            // Create the actual immutable version ref, not a release from master.
+            await github.rest.git.createRef({ owner, repo, ref: 'refs/' + tagRef, sha: expected });
+            const created = await github.rest.git.getRef({ owner, repo, ref: tagRef });
+            assert.equal(created.data.object.sha, expected);
+            core.notice('Created ' + tag + ' at ' + expected);
+            // A GITHUB_TOKEN ref creation does not emit a recursive push workflow;
+            // dispatch the existing Release workflow on the real tag instead.
+            await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: 'release.yml', ref: tag });
+            core.notice('Dispatched existing Release workflow at ' + tag + '; it creates a draft, not a published release.');
