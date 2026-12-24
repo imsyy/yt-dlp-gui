@@ -122,7 +122,7 @@ pub async fn update_deno(app: AppHandle) -> Result<String, String> {
         return Err("err_deno_not_installed".to_string());
     }
     emit_tool_progress(&app, "deno", "update", "updating", None);
-    let mut cmd = tokio::process::Command::new(&deno_path);
+    let mut cmd = crate::platform::external_tool::command(&deno_path);
     cmd.arg("upgrade");
     #[cfg(target_os = "windows")]
     cmd.creation_flags(CREATE_NO_WINDOW);

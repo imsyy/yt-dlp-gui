@@ -196,7 +196,7 @@ async fn enrich_worker(ctx: EnrichWorkerCtx) {
             proxy.as_deref(),
         );
 
-        let mut cmd = tokio::process::Command::new(&ytdlp_path);
+        let mut cmd = crate::platform::external_tool::command(&ytdlp_path);
         cmd.args(&args)
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
