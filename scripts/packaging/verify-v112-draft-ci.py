@@ -255,11 +255,12 @@ def check_installers(asset_dir):
     run("dpkg-deb", "-c", deb, stdout=subprocess.DEVNULL)
     rpm = asset_dir / UPDATES["linux-x86_64-rpm"]
     assert run("rpm", "-qp", "--qf", "%{VERSION} %{ARCH}", rpm, text=True, stdout=subprocess.PIPE).stdout.strip() == VERSION + " x86_64"
-    with subprocess.Popen(["rpm2cpio", str(rpm)], stdout=subprocess.PIPE) as p:
-        assert p.stdout
-        run("cpio", "-it", stdin=p.stdout, stdout=subprocess.DEVNULL)
-        p.stdout.close()
-        assert p.wait() == 0
+    # Materialize the whole RPM payload before listing it. cpio may stop at the
+    # trailer and close a pipe before rpm2cpio finishes writing trailing blocks.
+    with tempfile.TemporaryFile() as payload:
+        run("rpm2cpio", rpm, stdout=payload)
+        payload.seek(0)
+        run("cpio", "-it", stdin=payload, stdout=subprocess.DEVNULL)
     image = asset_dir / UPDATES["linux-x86_64-appimage"]
     with image.open("rb") as f:
         hdr = f.read(20)
