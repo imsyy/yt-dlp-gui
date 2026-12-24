@@ -218,7 +218,9 @@ def check_installers(asset_dir):
         run(seven, "t", dmg, stdout=subprocess.DEVNULL)
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
-            run(seven, "x", "-y", f"-o{root}", dmg, stdout=subprocess.DEVNULL)
+            # DMG install link points to /Applications. Test the full image above,
+            # and exclude only the standard external install-link from extraction.
+            run(seven, "x", "-y", "-x!YDL GUI/Applications", f"-o{root}", dmg, stdout=subprocess.DEVNULL)
             executables = list(root.rglob("yt-dlp-gui"))
             if not executables:
                 # Some 7-Zip versions extract out an HFS image first.
