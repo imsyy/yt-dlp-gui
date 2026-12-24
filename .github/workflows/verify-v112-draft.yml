@@ -20,7 +20,7 @@ jobs:
       - name: Install validation dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y 7zip rpm rpm2cpio cpio libsodium23
+          sudo apt-get install -y 7zip rpm rpm2cpio cpio libarchive-tools libsodium23
           mkdir -p "$RUNNER_TEMP/minisign-0.12"
           curl --fail --location --silent --show-error --retry 2 https://deb.debian.org/debian/pool/main/m/minisign/minisign_0.12-1_amd64.deb -o "$RUNNER_TEMP/minisign.deb"
           echo "4a3f9611a0e363e5c574129dc0195ba951c6be4b8f7ac13d64880000e3b22ebe  $RUNNER_TEMP/minisign.deb" | sha256sum -c -

@@ -192,6 +192,76 @@ def check_pe(path, architecture):
         machine = struct.unpack("<H", f.read(2))[0]
     assert machine == architecture, (str(path),hex(machine),hex(architecture))
 
+def check_rpm_payload(package, version):
+    """Validate RPM native digests plus every regular file using independent libarchive."""
+    print("RPM package", package.name, sha256(package), flush=True)
+    meta = run("rpm", "-qp", "--qf", "%{VERSION} %{ARCH}", package, text=True,
+               stdout=subprocess.PIPE).stdout.strip()
+    assert meta == version + " x86_64", meta
+    # RPM updater signature has already been validated separately. This checks
+    # RPM's own package/header/payload hashes, not a distribution GPG key.
+    native = subprocess.run(["rpm", "-Kv", "--nosignature", str(package)],
+                            text=True, capture_output=True)
+    print("rpm -Kv --nosignature", native.returncode, native.stdout, native.stderr, flush=True)
+    # Diagnose rpm2cpio independently for both stable and candidate; do not
+    # accept its status alone as evidence for or against package integrity.
+    with tempfile.TemporaryFile() as payload:
+        cpio = subprocess.run(["rpm2cpio", str(package)], stdout=payload, stderr=subprocess.PIPE)
+        print("rpm2cpio", cpio.returncode, "bytes", payload.tell(), "stderr",
+              cpio.stderr.decode(errors="replace"), flush=True)
+    # Native digest verification is mandatory.
+    assert native.returncode == 0 and "digest: OK" in native.stdout, (package, native.stdout, native.stderr)
+    algo = run("rpm", "-qp", "--qf", "%{FILEDIGESTALGO}", package, text=True,
+               stdout=subprocess.PIPE).stdout.strip()
+    hashes = {"1":"md5","2":"sha1","8":"sha256","9":"sha384","10":"sha512"}
+    assert algo in hashes, (package, algo)
+    listing = run("rpm", "-qp", "--qf",
+                  "[%{FILENAMES}\\t%{FILESIZES}\\t%{FILEMODES:octal}\\t%{FILEDIGESTS}\\t%{FILELINKTOS}\\n]",
+                  package, text=True, stdout=subprocess.PIPE).stdout
+    def normalized(name):
+        p = pathlib.PurePosixPath(name)
+        assert ".." not in p.parts, name
+        return str(p).lstrip("/")
+    records = {}
+    for line in listing.splitlines():
+        name,size,mode,digest,link = line.split("\t", 4)
+        norm = normalized(name)
+        assert norm not in records, name
+        records[norm] = (int(size),int(mode,8),digest,link)
+    import stat
+    listing = run("bsdtar", "-tf", package, text=True, stdout=subprocess.PIPE).stdout
+    actual = {normalized(n) for n in listing.splitlines()} - {"."}
+    expected = {n for n,(_,m,_,_) in records.items() if not stat.S_ISDIR(m)}
+    # Directory entries may be implicit, but every non-directory RPM header
+    # member must exist in the independent archive, with no extra regular files.
+    assert expected.issubset(actual), (package, expected-actual)
+    with tempfile.TemporaryDirectory() as td:
+        root = pathlib.Path(td)
+        run("bsdtar", "-xf", package, "-C", root)
+        regular = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and not p.is_symlink()}
+        links = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_symlink()}
+        assert regular | links == expected, (package, regular | links, expected)
+        for name,(size,mode,digest,link) in records.items():
+            path = root/name
+            if stat.S_ISREG(mode):
+                assert path.is_file() and not path.is_symlink(), path
+                assert path.stat().st_size == size and digest not in {"","(none)"}, name
+                with path.open("rb") as f:
+                    checked = hashlib.file_digest(f,hashes[algo]).hexdigest()
+                assert checked.lower() == digest.lower(), (package,name,checked,digest)
+            elif stat.S_ISLNK(mode):
+                assert path.is_symlink() and os.readlink(path) == link, name
+            else:
+                assert stat.S_ISDIR(mode), (name, mode)
+        exe = root/"usr/bin/yt-dlp-gui"
+        assert exe.is_file() and exe.stat().st_mode & 0o111, exe
+        with exe.open("rb") as f:
+            hdr=f.read(20)
+        assert hdr[:6] == b"\x7fELF\x02\x01" and struct.unpack_from("<H",hdr,18)[0] == 62
+        print("RPM independent full-file checks passed:", package.name, len(regular),
+              "regular files,", len(links),"links, digest",hashes[algo],
+              "executable", sha256(exe), flush=True)
+
 def check_installers(asset_dir):
     # Package integrity/architecture, not native Windows/macOS runtime execution.
     seven = shutil.which("7z") or shutil.which("7zz")
@@ -254,18 +324,22 @@ def check_installers(asset_dir):
     assert run("dpkg-deb", "-f", deb, "Architecture", text=True, stdout=subprocess.PIPE).stdout.strip() == "amd64"
     run("dpkg-deb", "-c", deb, stdout=subprocess.DEVNULL)
     rpm = asset_dir / UPDATES["linux-x86_64-rpm"]
-    assert run("rpm", "-qp", "--qf", "%{VERSION} %{ARCH}", rpm, text=True, stdout=subprocess.PIPE).stdout.strip() == VERSION + " x86_64"
-    # Materialize the whole RPM payload before listing it. cpio may stop at the
-    # trailer and close a pipe before rpm2cpio finishes writing trailing blocks.
-    with tempfile.TemporaryFile() as payload:
-        run("rpm2cpio", rpm, stdout=payload)
-        payload.seek(0)
-        run("cpio", "-it", stdin=payload, stdout=subprocess.DEVNULL)
+    with tempfile.TemporaryDirectory() as td:
+        stock = pathlib.Path(td) / "YDL.GUI-1.1.1-1.x86_64.rpm"
+        run("curl","--fail","--location","--silent","--show-error","--retry","2",
+            "https://github.com/imsyy/yt-dlp-gui/releases/download/v1.1.1/"+stock.name,"-o",stock)
+        assert sha256(stock)=="8338628984492e5ed71056982d54dcdad06eacc7d6a4febd13bb3e83c38b6af6"
+        # Stable reference is diagnostic only, candidate must pass every check.
+        try:
+            check_rpm_payload(stock,"1.1.1")
+        except Exception as e:
+            print("Stable RPM validation diagnostic", type(e).__name__, str(e), flush=True)
+    check_rpm_payload(rpm,VERSION)
     image = asset_dir / UPDATES["linux-x86_64-appimage"]
     with image.open("rb") as f:
         hdr = f.read(20)
     assert hdr[:6] == b"\x7fELF\x02\x01" and struct.unpack_from("<H", hdr, 18)[0] == 62
-    checks.append("Linux x64: .deb/.rpm metadata and content checks, AppImage ELF machine")
+    checks.append("Linux x64: .deb metadata and contents, RPM native digests and independent full-file hash/ELF checks, AppImage ELF machine")
     for check in checks:
         print(check, flush=True)
     return checks
