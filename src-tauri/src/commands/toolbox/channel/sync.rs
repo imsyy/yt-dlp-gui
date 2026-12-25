@@ -10,8 +10,9 @@ use super::sync_process::{classify_tab_exit, drain_stderr, TabExit};
 use crate::commands::support::{append_cookie_proxy_args, run_ytdlp_json_tracked};
 use crate::db::channels::{
     delete_channel, get_channel, get_channel_existing_video_ids, get_channel_videos_page,
-    list_channels, update_channel_sync_status, upsert_channel, upsert_channel_videos_batch,
-    ChannelRecord, ChannelVideoRecord, ChannelVideosPage, ChannelVideosQuery,
+    list_channels, set_channel_videos_downloaded, update_channel_sync_status, upsert_channel,
+    upsert_channel_videos_batch, ChannelRecord, ChannelVideoRecord, ChannelVideosPage,
+    ChannelVideosQuery,
 };
 use crate::db::DatabaseState;
 use crate::platform::process::ProcessRegistry;
@@ -223,6 +224,17 @@ pub async fn channel_get_videos(
     query: ChannelVideosQuery,
 ) -> Result<ChannelVideosPage, String> {
     get_channel_videos_page(&db, &query)
+}
+
+/// 设置选中归档视频的手动下载标记
+#[tauri::command]
+pub async fn channel_set_videos_downloaded(
+    db: State<'_, DatabaseState>,
+    channel_id: String,
+    record_ids: Vec<String>,
+    downloaded: bool,
+) -> Result<(), String> {
+    set_channel_videos_downloaded(&db, &channel_id, &record_ids, downloaded)
 }
 
 /// 取消指定频道的同步
@@ -571,6 +583,7 @@ pub async fn channel_sync_start(
                         published_accuracy,
                         content_type,
                         created_at: now_ms,
+                        manually_downloaded: false,
                     });
 
                     let should_emit = batch.len() >= 15 || (now_ms - last_emit_ms >= 300 && !batch.is_empty());

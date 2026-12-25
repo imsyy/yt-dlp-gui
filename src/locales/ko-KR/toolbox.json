@@ -135,6 +135,9 @@
     "viewSource": "GitHub에서 소스 보기"
   },
   "channelArchive": {
+    "markDownloaded": "다운로드 완료로 표시",
+    "unmarkDownloaded": "완료 표시 해제",
+    "markedDownloaded": "수동으로 다운로드 완료 표시됨",
     "title": "채널 동영상 아카이브",
     "desc": "YouTube 채널 또는 Bilibili 공간의 동영상, 쇼츠 및 라이브 스트림을 로컬에 보관하고 증분 동기화 지원",
     "addChannel": "채널 추가",

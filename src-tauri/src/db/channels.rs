@@ -41,6 +41,8 @@ pub struct ChannelVideoRecord {
     pub published_accuracy: String,
     pub content_type: String,
     pub created_at: i64,
+    /// 由用户手动标记，不代表已验证本地文件存在
+    pub manually_downloaded: bool,
 }
 
 /// 视频列表分页查询参数
@@ -322,7 +324,7 @@ pub fn get_channel_existing_video_ids(
     Ok(ids)
 }
 
-/// 批量插入/更新视频条目
+/// 批量插入/更新视频条目，不覆盖用户手动下载标记
 pub fn upsert_channel_videos_batch(
     db: &DatabaseState,
     videos: &[ChannelVideoRecord],
@@ -530,6 +532,29 @@ pub fn update_video_enriched_fields(
     Ok(updated)
 }
 
+/// 批量设置同一频道视频的手动下载标记，不改变下载任务或本地文件
+pub fn set_channel_videos_downloaded(
+    db: &DatabaseState,
+    channel_id: &str,
+    record_ids: &[String],
+    downloaded: bool,
+) -> Result<(), String> {
+    let mut conn = db.conn.lock().map_err(|e| e.to_string())?;
+    let tx = conn.transaction().map_err(|e| e.to_string())?;
+    {
+        let mut stmt = tx
+            .prepare(
+                "UPDATE channel_videos SET manually_downloaded = ?1 WHERE channel_id = ?2 AND id = ?3",
+            )
+            .map_err(|e| e.to_string())?;
+        for id in record_ids {
+            stmt.execute(params![downloaded, channel_id, id])
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
+
 /// 分页查询视频列表
 pub fn get_channel_videos_page(
     db: &DatabaseState,
@@ -588,7 +613,7 @@ pub fn get_channel_videos_page(
         r#"
         SELECT
             id, channel_id, video_id, url, title, thumbnail,
-            duration, view_count, published_at, published_accuracy, content_type, created_at
+            duration, view_count, published_at, published_accuracy, content_type, created_at, manually_downloaded
         FROM channel_videos
         WHERE {}
         ORDER BY {} {}
@@ -615,6 +640,7 @@ pub fn get_channel_videos_page(
                 published_accuracy: row.get(9)?,
                 content_type: row.get(10)?,
                 created_at: row.get(11)?,
+                manually_downloaded: row.get(12)?,
             })
         })
         .map_err(|e| e.to_string())?

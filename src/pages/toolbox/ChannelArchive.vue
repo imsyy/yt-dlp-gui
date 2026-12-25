@@ -19,6 +19,8 @@ const {
   activeChannelId,
   videos,
   videosLoading,
+  markingVideos,
+  markVideosDownloaded,
   total,
   contentType,
   searchQuery,
@@ -176,9 +178,11 @@ const confirmRemoveChannel = (channel: ChannelRecord) => {
           v-model:sort-order="sortOrder"
           :videos="videos"
           :loading="videosLoading"
+          :marking="markingVideos"
           :total="total"
           @send="sendToDownload"
           @batch-send="sendBatchToDownload"
+          @mark-downloaded="markVideosDownloaded"
           @copy="copyLink"
           @open="openInBrowser($event.url)"
         />

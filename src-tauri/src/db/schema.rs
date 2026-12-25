@@ -1,6 +1,6 @@
 use rusqlite::{Connection, Result};
 
-const CURRENT_SCHEMA_VERSION: i32 = 6;
+const CURRENT_SCHEMA_VERSION: i32 = 7;
 
 pub fn get_schema_version(conn: &Connection) -> Result<i32> {
     conn.query_row("PRAGMA user_version", [], |row| row.get(0))
@@ -123,6 +123,10 @@ pub fn run_migrations(conn: &Connection) -> Result<()> {
         ensure_channel_video_accuracy_column(conn)?;
     }
 
+    if current_version < 7 {
+        ensure_channel_video_downloaded_column(conn)?;
+    }
+
     conn.execute(
         "UPDATE tool_task_states SET status = 'interrupted', error = 'application restarted', updated_at = ?1 WHERE status = 'running'",
         [now_millis()],
@@ -152,6 +156,24 @@ fn ensure_channel_video_accuracy_column(conn: &Connection) -> Result<()> {
         // 精确值由日期校准任务回填为 'exact'。
         conn.execute(
             "ALTER TABLE channel_videos ADD COLUMN published_accuracy TEXT NOT NULL DEFAULT 'approx'",
+            [],
+        )?;
+    }
+    Ok(())
+}
+
+fn ensure_channel_video_downloaded_column(conn: &Connection) -> Result<()> {
+    let mut stmt = conn.prepare("PRAGMA table_info(channel_videos)")?;
+    let existing_columns: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<Result<Vec<_>, _>>()?;
+
+    if !existing_columns
+        .iter()
+        .any(|column| column == "manually_downloaded")
+    {
+        conn.execute(
+            "ALTER TABLE channel_videos ADD COLUMN manually_downloaded INTEGER NOT NULL DEFAULT 0",
             [],
         )?;
     }

@@ -135,6 +135,9 @@
     "viewSource": "Voir la source sur GitHub"
   },
   "channelArchive": {
+    "markDownloaded": "Marquer comme téléchargé",
+    "unmarkDownloaded": "Retirer la marque",
+    "markedDownloaded": "Marqué manuellement comme téléchargé",
     "title": "Archive des vidéos de chaînes",
     "desc": "Enter a channel or space URL to archive all videos, live streams, and shorts",
     "addChannel": "Add Channel",

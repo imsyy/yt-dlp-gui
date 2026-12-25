@@ -36,7 +36,14 @@ interface Request {
   reject: (error: Error) => void;
 }
 
+interface MarkerRequest {
+  args: { channelId: string; recordIds: string[]; downloaded: boolean };
+  resolve: () => void;
+  reject: (error: Error) => void;
+}
+
 let requests: Request[];
+let marks: MarkerRequest[];
 let unmount: (() => void) | undefined;
 
 const video = (id: string, channelId = "channel-a"): ChannelVideoRecord => ({
@@ -52,6 +59,7 @@ const video = (id: string, channelId = "channel-a"): ChannelVideoRecord => ({
   publishedAccuracy: "approx",
   contentType: "video",
   createdAt: 0,
+  manuallyDownloaded: false,
 });
 
 const settle = async () => {
@@ -88,6 +96,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   requests = [];
+  marks = [];
   vi.mocked(invoke).mockImplementation((command, args) => {
     if (command === "channel_get_videos") {
       return new Promise((resolve, reject) => {
@@ -97,6 +106,11 @@ beforeEach(() => {
           reject,
         });
       });
+    }
+    if (command === "channel_set_videos_downloaded") {
+      return new Promise<void>((resolve, reject) => {
+        marks.push({ args: args as MarkerRequest["args"], resolve, reject });
+      }) as ReturnType<typeof invoke>;
     }
     return Promise.resolve([]) as ReturnType<typeof invoke>;
   });
@@ -202,4 +216,79 @@ test("unmounting the archive stops an in-flight load", async () => {
   expect(requests).toHaveLength(1);
   expect(archive.videos.value).toEqual([]);
   expect(archive.total.value).toBe(0);
+});
+
+test("manual download marks update selected rows only after IPC succeeds and can be undone", async () => {
+  const archive = await mountArchive();
+  archive.selectChannel("channel-a");
+  await nextTick();
+  await respond(0, [video("one"), video("two")]);
+  const selected = [archive.videos.value[0]];
+  const mark = archive.markVideosDownloaded(selected, true);
+  expect(marks[0].args).toEqual({
+    channelId: "channel-a",
+    recordIds: ["one"],
+    downloaded: true,
+  });
+  expect(archive.markingVideos.value).toBe(true);
+  expect(selected[0].manuallyDownloaded).toBe(false);
+  await archive.markVideosDownloaded(selected, false);
+  expect(marks).toHaveLength(1);
+  marks[0].resolve();
+  await mark;
+  expect(archive.videos.value.map((v) => v.manuallyDownloaded)).toEqual([true, false]);
+  // Large archives need not reload the entire list for a normal mark.
+  expect(requests).toHaveLength(1);
+  const failed = archive.markVideosDownloaded(selected, false);
+  marks[1].reject(new Error("write failed"));
+  await failed;
+  expect(selected[0].manuallyDownloaded).toBe(true);
+  expect(showErrorDialog).toHaveBeenCalledExactlyOnceWith("Error: write failed");
+  const unmark = archive.markVideosDownloaded(selected, false);
+  marks[2].resolve();
+  await unmark;
+  expect(selected[0].manuallyDownloaded).toBe(false);
+  expect(archive.markingVideos.value).toBe(false);
+});
+
+test("a pending same-channel query cannot restore stale marks after a write", async () => {
+  const archive = await mountArchive();
+  archive.selectChannel("channel-a");
+  await nextTick();
+  await respond(0, [video("one")]);
+  const selected = archive.videos.value.slice();
+  const mark = archive.markVideosDownloaded(selected, true);
+  archive.contentType.value = "short";
+  await nextTick();
+  expect(requests[1].query.contentType).toBe("short");
+  expect(archive.videosLoading.value).toBe(true);
+
+  marks[0].resolve();
+  await settle();
+  expect(requests[2].query).toEqual(requests[1].query);
+  await respond(2, [{ ...video("one"), contentType: "short", manuallyDownloaded: true }]);
+  await mark;
+  await respond(1, [{ ...video("one"), contentType: "short" }]);
+  expect(archive.videos.value[0].manuallyDownloaded).toBe(true);
+  expect(archive.markingVideos.value).toBe(false);
+});
+
+test("changing channels while marking does not mark rows of the newly selected channel", async () => {
+  const archive = await mountArchive();
+  archive.selectChannel("channel-a");
+  await nextTick();
+  await archive.markVideosDownloaded([video("one")], true);
+  expect(marks).toHaveLength(0);
+  await respond(0, [video("one")]);
+  const selected = archive.videos.value.slice();
+  const mark = archive.markVideosDownloaded(selected, true);
+  archive.selectChannel("channel-b");
+  await nextTick();
+  await respond(1, [video("one", "channel-b")]);
+  marks[0].resolve();
+  await mark;
+  expect(archive.videos.value[0].channelId).toBe("channel-b");
+  expect(archive.videos.value[0].manuallyDownloaded).toBe(false);
+  await archive.markVideosDownloaded(selected, true);
+  expect(marks).toHaveLength(1);
 });

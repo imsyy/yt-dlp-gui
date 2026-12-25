@@ -79,6 +79,8 @@ export const useChannelArchive = () => {
 
   const videos = ref<ChannelVideoRecord[]>([]);
   const videosLoading = ref(false);
+  const markingVideos = ref(false);
+  let archiveDisposed = false;
   const total = ref(0);
   const contentType = ref<ChannelVideoType>("video");
   const searchQuery = ref("");
@@ -138,6 +140,41 @@ export const useChannelArchive = () => {
       if (isCurrent()) showErrorDialog(String(error));
     } finally {
       if (isCurrent()) videosLoading.value = false;
+    }
+  };
+
+  /** 手动设置归档下载标记，不改变文件或下载任务 */
+  const markVideosDownloaded = async (selected: ChannelVideoRecord[], downloaded: boolean) => {
+    const channelId = activeChannelId.value;
+    if (
+      archiveDisposed ||
+      !channelId ||
+      videosLoading.value ||
+      markingVideos.value ||
+      !selected.length ||
+      selected.some((video) => video.channelId !== channelId)
+    )
+      return;
+
+    const recordIds = selected.map((video) => video.id);
+    markingVideos.value = true;
+    try {
+      await invoke("channel_set_videos_downloaded", { channelId, recordIds, downloaded });
+      if (archiveDisposed || activeChannelId.value !== channelId) return;
+      // 若同步或筛选已触发新查询，重新读取以免写入前的快照覆盖标记。
+      if (videosLoading.value) {
+        await loadVideos();
+      } else {
+        const ids = new Set(recordIds);
+        for (const video of videos.value) {
+          if (video.channelId === channelId && ids.has(video.id))
+            video.manuallyDownloaded = downloaded;
+        }
+      }
+    } catch (error: unknown) {
+      if (!archiveDisposed) showErrorDialog(String(error));
+    } finally {
+      markingVideos.value = false;
     }
   };
 
@@ -366,6 +403,7 @@ export const useChannelArchive = () => {
   });
 
   onUnmounted(() => {
+    archiveDisposed = true;
     videoLoadGeneration += 1;
     unlistenProgress?.();
     unlistenProgress = null;
@@ -380,6 +418,8 @@ export const useChannelArchive = () => {
     activeChannelId,
     videos,
     videosLoading,
+    markingVideos,
+    markVideosDownloaded,
     total,
     contentType,
     searchQuery,
