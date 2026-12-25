@@ -31,7 +31,8 @@ test("does not request Deno installation when an alternate runtime is selected",
 });
 
 test("applies global custom arguments when fetching metadata", async () => {
-  await useVideoStore().fetchVideoInfo("https://example.com/video");
+  const result = await useVideoStore().fetchVideoInfo("https://example.com/video");
+  expect(result?.analysisCustomArgs).toBe("--compat-opt no-certifi --sleep-requests 2");
   expect(invoke).toHaveBeenCalledWith(
     "fetch_video_info",
     expect.objectContaining({
@@ -59,7 +60,7 @@ test.each(["playlist", "multi_video"])("recognizes %s posts with multiple videos
   expect(result?.playlistEntries.map((entry) => entry.playlist_index)).toEqual([1, 3]);
 });
 
-test("uses task or quick arguments for metadata refresh, including an explicit empty value", async () => {
+test("uses explicit analysis arguments for metadata refresh, including an empty value", async () => {
   const store = useVideoStore();
   await store.fetchVideoInfo("https://example.com/video", { customArgs: "--sleep-requests 5" });
   expect(invoke).toHaveBeenLastCalledWith(
@@ -68,7 +69,8 @@ test("uses task or quick arguments for metadata refresh, including an explicit e
       customArgs: "--sleep-requests 5",
     }),
   );
-  await store.fetchVideoInfo("https://example.com/video", { customArgs: "" });
+  const result = await store.fetchVideoInfo("https://example.com/video", { customArgs: "" });
+  expect(result?.analysisCustomArgs).toBe("");
   expect(invoke).toHaveBeenLastCalledWith(
     "fetch_video_info",
     expect.objectContaining({ customArgs: "" }),

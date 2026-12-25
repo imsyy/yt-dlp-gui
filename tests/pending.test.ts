@@ -1,7 +1,12 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { createPinia, disposePinia, setActivePinia } from "pinia";
 import { createPersistedState } from "pinia-plugin-persistedstate";
-import { useSettingStore } from "@/stores/setting";
+import {
+  PROCESSING_DEFAULTS,
+  PROCESSING_NONE,
+  processingPresetKey,
+  useSettingStore,
+} from "@/stores/setting";
 import { createPendingItem, usePendingStore } from "@/stores/pending";
 import { getPlaylistDownloadOptions } from "@/utils/playlist";
 import { normalizeTaskParams } from "@/utils/taskParams";
@@ -427,4 +432,102 @@ test("a playlist refresh returning a single item cannot enable a single download
     playlistEntries: [],
     selectedPlaylistItems: [],
   });
+});
+
+test("processing presets save literal pairs, reject duplicate or blank names, and support explicit empty arguments", () => {
+  const settings = useSettingStore();
+  settings.defaultFfmpegArgs = "-threads 2";
+  settings.defaultCustomArgs = "--sleep-requests 2";
+  const rawArgs = { ffmpegArgs: '-metadata title="A B"', customArgs: "  --sleep-requests 4  " };
+  expect(settings.saveProcessingPreset("  Example  ", rawArgs)).toBe(true);
+  expect(settings.saveProcessingPreset("Example", { ffmpegArgs: "", customArgs: "" })).toBe(false);
+  expect(settings.saveProcessingPreset("   ", rawArgs)).toBe(false);
+  expect(settings.saveProcessingPreset("Empty", { ffmpegArgs: "", customArgs: "" })).toBe(true);
+  const selected = settings.getProcessingArgs(processingPresetKey("Example"))!;
+  expect(selected).toEqual(rawArgs);
+  selected.ffmpegArgs = "";
+  expect(settings.getProcessingArgs(processingPresetKey("Example"))).toEqual(rawArgs);
+  expect(settings.getProcessingArgs(PROCESSING_DEFAULTS)).toEqual({
+    ffmpegArgs: "-threads 2",
+    customArgs: "--sleep-requests 2",
+  });
+  expect(settings.getProcessingArgs(PROCESSING_NONE)).toEqual({ ffmpegArgs: "", customArgs: "" });
+  expect(settings.getProcessingArgs(processingPresetKey("Empty"))).toEqual({
+    ffmpegArgs: "",
+    customArgs: "",
+  });
+});
+
+test("a batch copies the selected arguments to pending items without altering metadata arguments or defaults", () => {
+  const settings = useSettingStore();
+  const pending = usePendingStore();
+  settings.defaultCustomArgs = "--sleep-requests 2";
+  settings.defaultFfmpegArgs = "-threads 2";
+  const first = pending.add({ ...data, analysisCustomArgs: "--sleep-requests 3" });
+  const playlist = pending.add({
+    ...data,
+    isPlaylist: true,
+    playlistEntries: [{ id: "one", title: "One", url: "", duration: 60, playlist_index: 3 }],
+    analysisCustomArgs: "",
+  });
+  const initial = pending.items.map(({ analysisCustomArgs }) => analysisCustomArgs);
+  const args = { ffmpegArgs: "-crf 23", customArgs: "--sleep-interval 1" };
+  settings.saveProcessingPreset("Example", args);
+  pending.applyProcessingArgsToAll(settings.getProcessingArgs(processingPresetKey("Example"))!);
+  expect(pending.items.map(({ ffmpegArgs, customArgs }) => ({ ffmpegArgs, customArgs }))).toEqual([
+    args,
+    args,
+  ]);
+  expect(pending.items.map(({ analysisCustomArgs }) => analysisCustomArgs)).toEqual(initial);
+  expect(settings.defaultCustomArgs).toBe("--sleep-requests 2");
+  expect(settings.defaultFfmpegArgs).toBe("-threads 2");
+  expect(pending.items.find((item) => item.id === playlist)?.selectedPlaylistItems).toEqual([3]);
+  settings.removeProcessingPreset("Example");
+  expect(settings.getProcessingArgs(processingPresetKey("Example"))).toBeNull();
+  expect(pending.items[0].customArgs).toBe(args.customArgs);
+  Object.assign(pending.items[0], settings.getProcessingArgs(PROCESSING_NONE));
+  pending.refresh(first, { ...data, analysisCustomArgs: initial[0] });
+  expect(pending.items[0]).toMatchObject({
+    ffmpegArgs: "",
+    customArgs: "",
+    analysisCustomArgs: initial[0],
+  });
+  expect(pending.items[1].customArgs).toBe(args.customArgs);
+  expect(createPendingItem(data).customArgs).toBe("--sleep-requests 2");
+});
+
+test("named processing presets survive the existing settings persistence without affecting defaults", () => {
+  const entries = new Map<string, string>([
+    ["setting", JSON.stringify({ defaultCustomArgs: "--sleep-requests 1" })],
+  ]);
+  const storage = {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      entries.set(key, value);
+    },
+  };
+  const first = createPinia().use(createPersistedState({ storage }));
+  createApp({}).use(first);
+  const settings = useSettingStore(first);
+  expect(settings.processingPresets).toEqual([]);
+  settings.saveProcessingPreset("Empty", { ffmpegArgs: "", customArgs: "" });
+  settings.saveProcessingPreset("Normal", {
+    ffmpegArgs: "-threads 2",
+    customArgs: "--sleep-requests 3",
+  });
+  settings.$persist();
+  disposePinia(first);
+  const restored = createPinia().use(createPersistedState({ storage }));
+  createApp({}).use(restored);
+  const recreated = useSettingStore(restored);
+  expect(recreated.defaultCustomArgs).toBe("--sleep-requests 1");
+  expect(recreated.getProcessingArgs(processingPresetKey("Empty"))).toEqual({
+    ffmpegArgs: "",
+    customArgs: "",
+  });
+  expect(recreated.getProcessingArgs(processingPresetKey("Normal"))).toEqual({
+    ffmpegArgs: "-threads 2",
+    customArgs: "--sleep-requests 3",
+  });
+  disposePinia(restored);
 });

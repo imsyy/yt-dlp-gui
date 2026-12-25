@@ -132,6 +132,7 @@ export const useDownloadLauncher = () => {
     item: PendingItem,
     preparingTaskId?: string,
   ): Promise<DownloadLaunchResult> => {
+    const { ffmpegArgs, customArgs } = item;
     const playlistOptions = getPlaylistDownloadOptions(item.isPlaylist, item.selectedPlaylistItems);
     if (!playlistOptions) return "failed";
     const startTime = item.startTime != null ? timeToSeconds(item.startTime) : null;
@@ -227,8 +228,8 @@ export const useDownloadLauncher = () => {
       recodeFormat: item.recodeFormat || null,
       remuxFormat: item.remuxFormat || null,
       limitRate: item.limitRate || null,
-      ffmpegArgs: item.ffmpegArgs || null,
-      customArgs: item.customArgs || null,
+      ffmpegArgs: ffmpegArgs || null,
+      customArgs: customArgs || null,
       titleRegex: item.titleRegex || null,
       titleReplacement: item.titleRegex ? item.titleReplacement : null,
       subtitles: item.selectedSubtitles,

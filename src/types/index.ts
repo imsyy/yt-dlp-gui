@@ -131,6 +131,16 @@ export interface NormalizedProgressMetrics {
     | "cancelled";
 }
 
+/** 可保存和复制到下载任务的两个附加参数。 */
+export interface ProcessingArgs {
+  ffmpegArgs: string;
+  customArgs: string;
+}
+
+export interface ProcessingPreset extends ProcessingArgs {
+  name: string;
+}
+
 export interface ExtraOptions {
   embedSubs: boolean;
   embedThumbnail: boolean;
@@ -217,6 +227,8 @@ export interface DownloadTask {
 }
 
 export interface FetchedVideoData {
+  /** 解析时实际使用的自定义参数，与待下载项的处理参数分开。 */
+  analysisCustomArgs?: string;
   playlistIncomplete?: boolean;
   playlistOverview?: boolean;
   url: string;
@@ -228,6 +240,7 @@ export interface FetchedVideoData {
 }
 
 export interface PendingItem extends FetchedVideoData {
+  analysisCustomArgs: string;
   titleRegex: string;
   titleReplacement: string;
   id: string;
