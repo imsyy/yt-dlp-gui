@@ -1,0 +1,33 @@
+name: Identify v1.2.0 draft
+on:
+  push:
+    branches: [ci/identify-v1.2.0-draft]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  identify:
+    if: github.repository == 'imsyy/yt-dlp-gui' && github.ref == 'refs/heads/ci/identify-v1.2.0-draft'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read exact candidate draft metadata (GET only)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const assert = require('node:assert/strict');
+            const { owner, repo } = context.repo;
+            const expected = '781c0a50d35accfc279673c43e50b2d9c16be371';
+            const ref = (await github.rest.git.getRef({ owner, repo, ref: 'tags/v1.2.0' })).data;
+            assert.equal(ref.object.sha, expected);
+            const run = (await github.rest.actions.getWorkflowRun({ owner, repo, run_id: 51748087572 })).data;
+            assert.equal(run.head_sha, expected);
+            assert.equal(run.event, 'workflow_dispatch');
+            assert.equal(run.head_branch, 'v1.2.0');
+            const all = await github.paginate(github.rest.repos.listReleases, { owner, repo, per_page: 100 });
+            const matches = all.filter(r => r.tag_name === 'v1.2.0');
+            assert.equal(matches.length, 1);
+            const release = matches[0];
+            assert.equal(release.draft, true);
+            assert.equal(release.prerelease, false);
+            core.notice(JSON.stringify({ release_id: release.id, tag: release.tag_name, draft: release.draft, tag_sha: expected, release_run: run.id, asset_count: release.assets.length }));
