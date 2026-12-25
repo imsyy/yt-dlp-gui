@@ -1,0 +1,56 @@
+name: Restore verified v1.2.0 draft tag association
+on:
+  push:
+    branches: [ci/repair-v1.2.0-draft-association]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  repair:
+    if: github.repository == 'imsyy/yt-dlp-gui' && github.ref == 'refs/heads/ci/repair-v1.2.0-draft-association'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Restore existing draft tag only if identical candidate and no conflicting release
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const assert = require('node:assert/strict');
+            const crypto = require('node:crypto');
+            const {owner,repo} = context.repo;
+            const id = 497072028, version = 'v1.2.0', sha = '781c0a50d35accfc279673c43e50b2d9c16be371';
+            const ref = (await github.rest.git.getRef({owner,repo,ref:'tags/'+version})).data;
+            assert.equal(ref.object.sha,sha);
+            const run = (await github.rest.actions.getWorkflowRun({owner,repo,run_id:51748087572})).data;
+            assert.equal(run.head_sha,sha);
+            assert.equal(run.conclusion,'success');
+            assert.equal((await github.rest.repos.getLatestRelease({owner,repo})).data.tag_name,'v1.1.2');
+            const all = await github.paginate(github.rest.repos.listReleases,{owner,repo,per_page:100});
+            assert(!all.some(r => r.tag_name===version && r.id!==id),'Conflicting release; stop');
+            const r = (await github.rest.repos.getRelease({owner,repo,release_id:id})).data;
+            assert.equal(r.id,id);
+            assert.equal(r.draft,true);
+            assert.equal(r.prerelease,false);
+            assert.equal(r.published_at,null);
+            assert([version,'untagged-3a259fd5dc61cd08f2cb'].includes(r.tag_name),'Unexpected draft tag; stop');
+            assert([sha,'master','refs/heads/master'].includes(r.target_commitish),'Unexpected target; stop');
+            const bodyHash = crypto.createHash('sha256').update(r.body||'').digest('hex');
+            assert.equal(bodyHash,'92c744c8967a0727981c355c552375fac79e4c2225e3be2635c5be59e5e0bd9b');
+            const updates=['YDL.GUI_1.2.0_amd64.AppImage','YDL.GUI_1.2.0_amd64.deb','YDL.GUI_1.2.0_arm64.deb','YDL.GUI-1.2.0-1.x86_64.rpm','YDL.GUI_aarch64.app.tar.gz','YDL.GUI_x64.app.tar.gz','YDL.GUI_1.2.0_arm64_en-US.msi','YDL.GUI_1.2.0_arm64-setup.exe','YDL.GUI_1.2.0_x64_en-US.msi','YDL.GUI_1.2.0_x64-setup.exe'];
+            const expected=[...updates,...updates.map(n=>n+'.sig'),'YDL.GUI_1.2.0_aarch64.dmg','YDL.GUI_1.2.0_x64.dmg','latest.json'].sort();
+            assert.deepEqual(r.assets.map(a=>a.name).sort(),expected);
+            const assets = r.assets.map(a=>[a.id,a.name,a.size,a.digest]).sort();
+            if(r.tag_name!==version) {
+              await github.rest.repos.updateRelease({owner,repo,release_id:id,tag_name:version,target_commitish:sha,draft:true,prerelease:false});
+            }
+            const after = (await github.rest.repos.getRelease({owner,repo,release_id:id})).data;
+            assert.equal(after.draft,true);
+            assert.equal(after.tag_name,version);
+            assert.equal(after.body,r.body);
+            assert.equal(after.name,r.name);
+            assert.deepEqual(after.assets.map(a=>[a.id,a.name,a.size,a.digest]).sort(),assets);
+            assert.equal((await github.rest.git.getRef({owner,repo,ref:'tags/'+version})).data.object.sha,sha);
+            assert.equal((await github.rest.repos.getLatestRelease({owner,repo})).data.tag_name,'v1.1.2');
+            const listed=await github.paginate(github.rest.repos.listReleases,{owner,repo,per_page:100});
+            assert.deepEqual(listed.filter(a=>a.tag_name===version).map(a=>a.id),[id]);
+            core.notice(JSON.stringify({id,old_tag:r.tag_name,new_tag:after.tag_name,draft:after.draft,assets:assets.length,body_sha256:bodyHash}));
