@@ -96,6 +96,31 @@ def session(name, application, env, root, version):
         log.close()
 
 
+def select_managed_ffmpeg(js, invoke):
+    # Match the actual UI source, rather than directly overriding backend state
+    # that the frontend bootstrap/update checks may subsequently reapply.
+    if not js("return location.pathname === '/settings';"):
+        assert js("""const b=Array.from(document.querySelectorAll('.header-side-right button')).at(-1);
+            if (!b) return false; b.click(); return true;""")
+    selector = """const row=Array.from(document.querySelectorAll('.tool-row-content')).find(
+        r=>r.querySelector('.tool-heading')?.textContent.includes('FFmpeg + FFprobe'));
+        const select=row?.querySelector('.source-select .n-base-selection');"""
+    wait(lambda: js(selector + "return !!select && !select.classList.contains('n-base-selection--disabled');"),
+         "actual settings FFmpeg source control")
+    # A fresh profile defaults to system. Select the first item (Built-in),
+    # whose position is defined by ToolManager.sourceOptions, then check
+    # both persisted frontend source and live backend before downloading.
+    assert invoke("get_ffmpeg_status")["source"] == "system"
+    assert js(selector+"if (!select) return false; select.click(); return true;")
+    options = """const items=Array.from(document.querySelectorAll('.n-base-select-option')).filter(
+        o=>o.getClientRects().length>0 && !o.classList.contains('n-base-select-option--disabled'));"""
+    wait(lambda: js(options+"return items.length === 2;"), "visible FFmpeg source options")
+    assert js(options+"if(items.length !== 2) return false; items[0].click(); return true;")
+    wait(lambda: js("const s=localStorage.getItem('setting');return s && JSON.parse(s).ffmpegSource;") == "managed",
+         "persisted managed FFmpeg setting")
+    wait(lambda: invoke("get_ffmpeg_status")["source"] == "managed", "managed FFmpeg backend source")
+    print("Actual settings selection persisted and backend is managed", flush=True)
+
 def main():
     assert os.uname().machine == "aarch64"
     application = pathlib.Path(shutil.which("yt-dlp-gui"))
@@ -123,7 +148,8 @@ def main():
             with session("native-arm64", application, env, root, "1.1.2") as (js, invoke):
                 assert invoke("get_platform") == "linux"
                 assert invoke("db_health_check")["healthy"]
-                invoke("set_tool_sources", {"ytdlp":"managed","deno":"managed","ffmpeg":"managed"})
+                select_managed_ffmpeg(js, invoke)
+                result["actual_managed_setting"]=True
                 for channel in ["stable","nightly","master","stable"]:
                     invoke("set_ytdlp_channel", {"channel":channel})
                     invoke("download_ytdlp" if not (appdata/"yt-dlp").exists() else "update_ytdlp")
@@ -137,6 +163,8 @@ def main():
                     invoke("download_"+name)
                     status=invoke("get_"+name+"_status")
                     assert status["runnable"] and status["isManaged"] and status["version"], status
+                    expected = appdata/"deno" if name == "deno" else appdata/"ffmpeg"/"ffmpeg"
+                    assert pathlib.Path(status["path"]) == expected, status
                     verify_arm64(status["path"])
                     result["tools"][name] = status["version"]
                     print("Native managed",name,status["version"],flush=True)
@@ -144,6 +172,8 @@ def main():
                 result["tools"]["ffprobe"]=subprocess.check_output([str(appdata/"ffmpeg"/"ffprobe"),"-version"],text=True).splitlines()[0]
                 dest=root/"output"
                 dest.mkdir()
+                status = invoke("get_ffmpeg_status")
+                assert status["isManaged"] and pathlib.Path(status["path"]) == appdata/"ffmpeg"/"ffmpeg", status
                 invoke("start_download", {"params":{
                     "id":"native-arm64-mux","url":f"http://127.0.0.1:{server.server_port}/sample.mpd",
                     "downloadDir":str(dest),"downloadMode":"default","videoFormat":"0","audioFormat":"1",

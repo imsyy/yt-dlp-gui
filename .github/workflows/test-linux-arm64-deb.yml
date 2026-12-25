@@ -1,58 +1,50 @@
-name: Trial native Linux ARM64 deb
+name: Verify native Linux ARM64 deb trial package
 on:
   push:
     branches: [test/linux-arm64-deb-119]
 permissions:
   contents: read
+  actions: read
 jobs:
-  native-arm64:
+  native-arm64-smoke:
     runs-on: ubuntu-22.04-arm
-    timeout-minutes: 45
-    env:
-      CARGO_INCREMENTAL: 0
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
-      - name: Require native ARM64 and install Linux dependencies
+      - name: Require native ARM64 and install GUI validation dependencies
         run: |
           test "$(uname -m)" = aarch64
           test "$(dpkg --print-architecture)" = arm64
-          rustc -vV | grep 'host: aarch64-unknown-linux-gnu'
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth ffmpeg
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11.25.0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Build native unsigned deb only
-        run: pnpm tauri build --bundles deb --config '{"bundle":{"createUpdaterArtifacts":false}}'
-      - name: Verify architecture and install actual package
+          sudo apt-get install -y webkit2gtk-driver xvfb xauth ffmpeg
+      - name: Download and verify the exact ARM64 package from first trial
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          curl --fail --silent --show-error --location --retry 2 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/17828892347/zip" \
+            -o "$RUNNER_TEMP/arm64-trial.zip"
+          echo "485abdf55c52a5bfff0fc70a52e28f060b7ecd03bbcca81c06ecfa9ed143c0b8  $RUNNER_TEMP/arm64-trial.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/arm64-trial.zip"
           deb="$(find src-tauri/target/release/bundle/deb -name '*.deb' -type f)"
           test -n "$deb"
           test "$(dpkg-deb -f "$deb" Architecture)" = arm64
+          sha256sum "$deb"
           sudo apt-get install -y "./$deb"
           readelf -h "$(command -v yt-dlp-gui)" | grep AArch64
-          ldd "$(command -v yt-dlp-gui)"
           ! ldd "$(command -v yt-dlp-gui)" | grep 'not found'
-      - name: Native Rust regression
-        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml --lib utils::releases::tests
       - name: Install GUI driver
         run: cargo install tauri-driver --locked
-      - name: Exercise real installed GUI and managed tools with synthetic local media
-        run: dbus-run-session -- xvfb-run -a python3 scripts/packaging/test-linux-arm64-deb-ci.py
+      - name: Exercise actual persisted source and managed tool download and mux
+        run: xvfb-run -a dbus-run-session -- python3 scripts/packaging/test-linux-arm64-deb-ci.py
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: linux-arm64-deb-trial
-          path: |
-            src-tauri/target/release/bundle/deb/*.deb
-            arm64-smoke.json
+          name: linux-arm64-deb-verified-smoke
+          path: arm64-smoke.json
           retention-days: 7
-          if-no-files-found: warn
+          if-no-files-found: error
