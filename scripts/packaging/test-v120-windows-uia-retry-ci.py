@@ -236,16 +236,16 @@ def archive_sql(db,expected):
         assert con.execute("PRAGMA user_version").fetchone()==(7,)
         return dict(con.execute("SELECT id,manually_downloaded FROM channel_videos WHERE channel_id=?",(CHANNEL,)))==expected
 
-def open_streams(win):
+def open_streams(win, marked=False):
     action(win,"Tools",{"Button"})
     action(win,"Channel Video Archive")
     control(win,"Synthetic channel")
     action(win,"Live Streams")
-    row=control(win,"stream")
+    row=control(win,"stream Manually marked as downloaded" if marked else "stream")
     return row
 
 def mark_via_uia(win,db,mark):
-    row=open_streams(win)
+    row=open_streams(win,marked=not mark)
     if mark:
         initial={"fixture-video":0,"fixture-short":0,"fixture-stream":0}
         assert archive_sql(db,initial)
