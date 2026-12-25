@@ -1,0 +1,58 @@
+name: Trial native Linux ARM64 deb
+on:
+  push:
+    branches: [test/linux-arm64-deb-119]
+permissions:
+  contents: read
+jobs:
+  native-arm64:
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Require native ARM64 and install Linux dependencies
+        run: |
+          test "$(uname -m)" = aarch64
+          test "$(dpkg --print-architecture)" = arm64
+          rustc -vV | grep 'host: aarch64-unknown-linux-gnu'
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth ffmpeg
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build native unsigned deb only
+        run: pnpm tauri build --bundles deb --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Verify architecture and install actual package
+        run: |
+          deb="$(find src-tauri/target/release/bundle/deb -name '*.deb' -type f)"
+          test -n "$deb"
+          test "$(dpkg-deb -f "$deb" Architecture)" = arm64
+          sudo apt-get install -y "./$deb"
+          readelf -h "$(command -v yt-dlp-gui)" | grep AArch64
+          ldd "$(command -v yt-dlp-gui)"
+          ! ldd "$(command -v yt-dlp-gui)" | grep 'not found'
+      - name: Native Rust regression
+        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml --lib utils::releases::tests
+      - name: Install GUI driver
+        run: cargo install tauri-driver --locked
+      - name: Exercise real installed GUI and managed tools with synthetic local media
+        run: dbus-run-session -- xvfb-run -a python3 scripts/packaging/test-linux-arm64-deb-ci.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-arm64-deb-trial
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            arm64-smoke.json
+          retention-days: 7
+          if-no-files-found: warn
