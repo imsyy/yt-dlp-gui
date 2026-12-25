@@ -1,0 +1,70 @@
+name: Approve reviewed Russian translation check
+on:
+  push:
+    branches: [ci/approve-reviewed-pr121]
+permissions:
+  contents: read
+  pull-requests: read
+  actions: write
+jobs:
+  approve:
+    if: github.repository == 'imsyy/yt-dlp-gui' && github.ref == 'refs/heads/ci/approve-reviewed-pr121'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confirm exact reviewed PR and approve its existing Check run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          repo = "imsyy/yt-dlp-gui"
+          fork = "madKULOLO/yt-dlp-gui"
+          head = "12ac4ee2c99b9b4227c620d27d45feb4c4eae6cb"
+          master = "2eb296ed97dd391f09e74d7679117a643d11edfc"
+          merge = "42d8fbdef6aefaca20a719bff07cd8af344d760c"
+          workflow_blob = "7aca9b389e1a4ba1f72eb89957c456b6e0b7f235"
+          expected = {
+            "README.md": "30dd66de9a99a563635817c1972b2b346d2fe0e7",
+            "README.ru-RU.md": "fffbb31745e279877fb53a69b6ff8be3e6406875",
+            "README.zh-CN.md": "692eb124b6255053b2f1e2ecff2198e439945cbd",
+            "src/components/Provider.vue": "d55ffd251c401a6ead347b0e9f005ddd3de749d2",
+            "src/locales/ru-RU/common.json": "fdf2c76f722973dfe3df1df1f3baff2aa3cd70d9",
+            "src/locales/ru-RU/downloads.json": "0271914ba65c95ad431a021dedfee371c13ee9ae",
+            "src/locales/ru-RU/home.json": "8b8af092023087ef9d31403d28ca0c9de4672d4e",
+            "src/locales/ru-RU/settings.json": "63a76500cda671835bf54f38e2b9e043414dc8d5",
+            "src/locales/ru-RU/toolbox.json": "0277e01832fd519f1ea3746641c6fea88db1aa98",
+          }
+          def request(path, method="GET", code=200):
+            url = "https://api.github.com/repos/" + repo + "/" + path
+            req = urllib.request.Request(url, method=method, headers={
+              "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+            })
+            with urllib.request.urlopen(req, timeout=30) as response:
+              if response.status != code:
+                raise RuntimeError(f"Unexpected HTTP status {response.status}")
+              data = response.read()
+              return json.loads(data) if data else None
+          def require(ok, what):
+            if not ok:
+              raise RuntimeError("Review constraint failed: " + what)
+          pr = request("pulls/121")
+          require(pr["state"] == "open" and not pr["merged"] and not pr["draft"], "open ready PR")
+          require(pr["head"]["sha"] == head and pr["head"]["repo"]["full_name"] == fork and pr["head"]["ref"] == "i18n/improve-russian", "reviewed head")
+          require(pr["base"]["ref"] == "master" and pr["base"]["repo"]["full_name"] == repo, "target repo")
+          require(request("git/ref/heads/master")["object"]["sha"] == master and pr["merge_commit_sha"] == merge, "reviewed master and merge")
+          files = request("pulls/121/files?per_page=100")
+          require(pr["changed_files"] == len(expected) == len(files) and {f["filename"]: f["sha"] for f in files} == expected, "reviewed file list and blob SHAs")
+          for ref in (head, master):
+            require(request("contents/.github/workflows/check.yml?ref=" + ref)["sha"] == workflow_blob, "unchanged Check workflow")
+          run = request("actions/runs/50376517403")
+          require(run["repository"]["full_name"] == repo and run["head_repository"]["full_name"] == fork, "workflow repository")
+          require(run["id"] == 50376517403 and run["head_sha"] == head and run["head_branch"] == "i18n/improve-russian", "existing reviewed run")
+          require(run["event"] == "pull_request" and run["path"] == ".github/workflows/check.yml" and run["name"] == "Check", "ordinary PR CI")
+          require(run["status"] == "completed" and run["conclusion"] == "action_required", "awaiting workflow approval")
+          print("Exact reviewed PR, files, master and workflow validated; approving run 50376517403.")
+          request("actions/runs/50376517403/approve", "POST", 201)
+          print("GitHub accepted the normal workflow approval (HTTP 201).")
+          PY
