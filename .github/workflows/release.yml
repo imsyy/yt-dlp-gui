@@ -68,6 +68,8 @@ jobs:
             target: aarch64-apple-darwin
           - platform: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
+          - platform: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
 
     runs-on: ${{ matrix.platform }}
 
@@ -81,7 +83,7 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Install Linux dependencies
-        if: matrix.platform == 'ubuntu-22.04'
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
@@ -101,7 +103,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Prepare AppImage bundler
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
         run: bash scripts/packaging/prepare-linuxdeploy.sh
 
       - name: Generate release notes
@@ -138,7 +140,7 @@ jobs:
           prerelease: false
           generateReleaseNotes: false
           includeUpdaterJson: true
-          args: --target ${{ matrix.target }}
+          args: --target ${{ matrix.target }} ${{ matrix.target == 'aarch64-unknown-linux-gnu' && '--bundles deb' || '' }}
 
       - name: Verify macOS bundle resource seal
         if: matrix.platform == 'macos-latest'
@@ -149,7 +151,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
 
       - name: Verify AppImage uses host Wayland libraries
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
         shell: bash
         run: |
           appdir="src-tauri/target/${{ matrix.target }}/release/bundle/appimage/YDL GUI.AppDir"
@@ -159,6 +161,10 @@ jobs:
             printf 'Unexpected bundled Wayland libraries:\n%s\n' "$bundled" >&2
             exit 1
           fi
+
+      - name: Verify ARM64 Debian package
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: bash scripts/packaging/verify-linux-arm64-deb.sh "src-tauri/target/${{ matrix.target }}/release/bundle"
 
       - name: Upload artifacts (Windows)
         if: matrix.platform == 'windows-latest'
@@ -178,10 +184,20 @@ jobs:
             src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
 
       - name: Upload artifacts (Linux)
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
         uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.target }}
           path: |
             src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
             src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+
+      - name: Upload artifacts (Linux ARM64 Debian)
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: |
+            src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+            src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb.sig
+          if-no-files-found: error
