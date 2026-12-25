@@ -1,0 +1,41 @@
+name: Check exact v1.2.0 draft visibility
+on:
+  push:
+    branches: [ci/check-v1.2.0-draft-visibility]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  check:
+    if: github.repository == 'imsyy/yt-dlp-gui' && github.ref == 'refs/heads/ci/check-v1.2.0-draft-visibility'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read known release ID using normal API (no mutations)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const assert = require('node:assert/strict');
+            const crypto = require('node:crypto');
+            const { owner, repo } = context.repo;
+            const release_id = 497072028;
+            const tag = (await github.rest.git.getRef({owner,repo,ref:'tags/v1.2.0'})).data;
+            assert.equal(tag.object.sha,'781c0a50d35accfc279673c43e50b2d9c16be371');
+            const run = (await github.rest.actions.getWorkflowRun({owner,repo,run_id:51748087572})).data;
+            assert.equal(run.head_sha,'781c0a50d35accfc279673c43e50b2d9c16be371');
+            assert.equal(run.conclusion,'success');
+            const latest = (await github.rest.repos.getLatestRelease({owner,repo})).data;
+            assert.equal(latest.tag_name,'v1.1.2');
+            const response = await github.rest.repos.getRelease({owner,repo,release_id});
+            const r = response.data;
+            assert.equal(r.id,release_id);
+            assert.equal(r.tag_name,'v1.2.0');
+            assert.equal(r.draft,true);
+            assert.equal(r.assets.length,23);
+            const hash = crypto.createHash('sha256').update(r.body || '').digest('hex');
+            assert.equal(hash,'92c744c8967a0727981c355c552375fac79e4c2225e3be2635c5be59e5e0bd9b');
+            core.notice(JSON.stringify({status:response.status,release_id:r.id,draft:r.draft,asset_count:r.assets.length,body_sha256:hash}));
+            const g = await github.graphql('query($owner:String!,$repo:String!,$tag:String!){repository(owner:$owner,name:$repo){release(tagName:$tag){databaseId isDraft}}}',{owner,repo,tag:'v1.2.0'});
+            assert.equal(g.repository.release?.databaseId,release_id);
+            assert.equal(g.repository.release?.isDraft,true);
+            core.notice('GraphQL tag lookup independently confirms draft ID.');
