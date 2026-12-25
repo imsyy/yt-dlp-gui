@@ -26,7 +26,7 @@ yt-dlp 功能强大，但命令行操作门槛较高。**yt-dlp GUI** 将其封�
 - **零配置上手** — 粘贴链接、选择画质、一键下载
 - **原生轻量** — 基于 Tauri 2 + Rust 构建，安装包约 10 MB，内存占用极低
 - **跨平台** — 支持 Windows、macOS、Linux
-- **多语言** — 支持 7 种语言，自动匹配系统语言
+- **多语言** — 支持 17 种界面语言，自动匹配系统语言，缺失翻译回退至英文
 
 ## 功能特性
 
@@ -161,7 +161,7 @@ yt-dlp-gui --url "https://example.com/video" \
 | UI 组件 | [Naive UI](https://www.naiveui.com/) |
 | 状态管理 | [Pinia](https://pinia.vuejs.org/) + 持久化 |
 | 构建工具 | [Vite](https://vitejs.dev/) |
-| 国际化 | [Vue I18n](https://vue-i18n.intlify.dev/) — zh-CN、zh-TW、en-US、ja-JP、ko-KR、es-ES、ru-RU |
+| 国际化 | [Vue I18n](https://vue-i18n.intlify.dev/) — ar-EG、de-DE、en-US、es-ES、fr-FR、hu-HU、it-IT、ja-JP、ko-KR、pt-BR、ru-RU、sk-SK、tr-TR、uk-UA、vi-VN、zh-CN、zh-TW |
 
 ## 开发
 

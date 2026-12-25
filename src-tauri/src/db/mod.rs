@@ -427,6 +427,7 @@ mod tests {
                 published_accuracy: "approx".to_string(),
                 content_type: "video".to_string(),
                 created_at: 1000,
+                manually_downloaded: false,
             },
             channels::ChannelVideoRecord {
                 id: "youtube:@Google_s1".to_string(),
@@ -441,6 +442,7 @@ mod tests {
                 published_accuracy: "approx".to_string(),
                 content_type: "short".to_string(),
                 created_at: 1000,
+                manually_downloaded: false,
             },
         ];
 
@@ -489,6 +491,96 @@ mod tests {
     }
 
     #[test]
+    fn test_channel_manual_download_marks() {
+        let conn = Connection::open_in_memory().unwrap();
+        schema::run_migrations(&conn).unwrap();
+        conn.execute_batch(
+            r#"
+            ALTER TABLE channel_videos DROP COLUMN manually_downloaded;
+            PRAGMA user_version = 6;
+            INSERT INTO channel_videos
+                (id, channel_id, video_id, url, title, content_type, created_at)
+            VALUES
+                ('ch_video', 'ch', 'video', 'https://example.com/video', 'Video', 'video', 1000),
+                ('ch_short', 'ch', 'short', 'https://example.com/short', 'Short', 'short', 1000),
+                ('ch_stream', 'ch', 'stream', 'https://example.com/stream', 'Stream', 'stream', 1000),
+                ('other_video', 'other', 'video', 'https://example.com/video', 'Other', 'video', 1000);
+            "#,
+        )
+        .unwrap();
+        schema::run_migrations(&conn).unwrap();
+        schema::run_migrations(&conn).unwrap();
+        assert_eq!(schema::get_schema_version(&conn).unwrap(), 7);
+
+        let state = DatabaseState {
+            conn: Mutex::new(conn),
+            db_path: PathBuf::from(":memory:"),
+        };
+        let videos = |channel_id: &str| {
+            channels::get_channel_videos_page(
+                &state,
+                &channels::ChannelVideosQuery {
+                    channel_id: channel_id.to_string(),
+                    content_type: None,
+                    query: None,
+                    sort_by: None,
+                    sort_order: None,
+                    page: 1,
+                    page_size: 10,
+                },
+            )
+            .unwrap()
+            .items
+        };
+
+        let mut before = videos("ch");
+        assert_eq!(before.len(), 3);
+        assert!(before.iter().all(|v| !v.manually_downloaded));
+        let mut ids: Vec<_> = before.iter().map(|v| v.id.clone()).collect();
+        ids.push("other_video".to_string());
+        ids.push("missing".to_string());
+        channels::set_channel_videos_downloaded(&state, "ch", &ids, true).unwrap();
+        assert!(videos("ch").iter().all(|v| v.manually_downloaded));
+        assert!(!videos("other")[0].manually_downloaded);
+
+        // 同步可将直播重新分类为视频；标记应跟随稳定的记录 ID。
+        before
+            .iter_mut()
+            .find(|v| v.id == "ch_stream")
+            .unwrap()
+            .content_type = "video".to_string();
+        channels::upsert_channel_videos_batch(&state, &before).unwrap();
+        let reclassified = videos("ch")
+            .into_iter()
+            .find(|v| v.id == "ch_stream")
+            .unwrap();
+        assert_eq!(reclassified.content_type, "video");
+        assert!(reclassified.manually_downloaded);
+        channels::update_video_enriched_fields(
+            &state,
+            &[channels::EnrichUpdate {
+                id: "ch_video".to_string(),
+                published_at: 2000,
+                title: "Exact".to_string(),
+                thumbnail: "".to_string(),
+                duration: None,
+                view_count: None,
+            }],
+        )
+        .unwrap();
+        assert!(videos("ch").iter().all(|v| v.manually_downloaded));
+
+        channels::set_channel_videos_downloaded(&state, "ch", &["ch_video".to_string()], false)
+            .unwrap();
+        let marked: Vec<_> = videos("ch")
+            .into_iter()
+            .filter(|v| v.manually_downloaded)
+            .collect();
+        assert_eq!(marked.len(), 2);
+        assert!(marked.iter().all(|v| v.id != "ch_video"));
+    }
+
+    #[test]
     fn test_publish_accuracy_upgrade_path() {
         let conn = Connection::open_in_memory().unwrap();
         schema::run_migrations(&conn).unwrap();
@@ -510,6 +602,7 @@ mod tests {
             published_accuracy: "approx".to_string(),
             content_type: "video".to_string(),
             created_at: 1000,
+            manually_downloaded: false,
         };
         channels::upsert_channel_videos_batch(&state, &[video]).unwrap();
 

@@ -131,6 +131,8 @@
     "err_input_file_not_found": "Исходный видеофайл не найден",
     "err_output_path_required": "Укажите путь для сохранения файла",
     "err_same_input_output_path": "Путь сохранения не должен совпадать с путём исходного файла",
+    "err_compress_output_exists": "Выходной файл уже существует. Выберите другой путь.",
+    "err_save_compressed_video": "Не удалось сохранить сжатое видео",
     "err_run_ffmpeg": "Не удалось запустить FFmpeg",
     "err_run_ffprobe": "Не удалось запустить FFprobe",
     "err_ffprobe_failed": "Не удалось прочитать метаданные видео",

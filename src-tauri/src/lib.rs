@@ -135,6 +135,7 @@ pub fn run() {
             commands::channel_get,
             commands::channel_delete,
             commands::channel_get_videos,
+            commands::channel_set_videos_downloaded,
             commands::channel_sync_start,
             commands::channel_sync_cancel,
             commands::channel_sync_active,

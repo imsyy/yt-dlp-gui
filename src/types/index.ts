@@ -405,6 +405,8 @@ export interface ChannelVideoRecord {
   publishedAccuracy: "approx" | "exact";
   contentType: "video" | "short" | "stream";
   createdAt: number;
+  /** 用户手动下载标记 */
+  manuallyDownloaded: boolean;
 }
 
 export interface ChannelVideosQuery {

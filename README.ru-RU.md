@@ -19,7 +19,7 @@
 
 ## Зачем нужен yt-dlp GUI?
 
-Вместо того чтобы запоминать параметры yt-dlp, вставьте ссылку, выберите качество и нажмите «Скачать». Приложение на Tauri 2 и Rust работает на Windows, macOS и Linux. Интерфейс поддерживает семь языков и может автоматически выбрать язык системы.
+Вместо того чтобы запоминать параметры yt-dlp, вставьте ссылку, выберите качество и нажмите «Скачать». Приложение на Tauri 2 и Rust работает на Windows, macOS и Linux. Интерфейс поддерживает 17 языков, автоматически выбирает язык системы и отображает текст на английском, если перевод отсутствует.
 
 ## Возможности
 
@@ -151,7 +151,7 @@ yt-dlp-gui --url "https://example.com/video" \
 | Компоненты интерфейса | [Naive UI](https://www.naiveui.com/) |
 | Состояние приложения | [Pinia](https://pinia.vuejs.org/) с сохранением данных |
 | Сборка | [Vite](https://vitejs.dev/) |
-| Локализация | [Vue I18n](https://vue-i18n.intlify.dev/): zh-CN, zh-TW, en-US, ja-JP, ko-KR, es-ES, ru-RU |
+| Локализация | [Vue I18n](https://vue-i18n.intlify.dev/): ar-EG, de-DE, en-US, es-ES, fr-FR, hu-HU, it-IT, ja-JP, ko-KR, pt-BR, ru-RU, sk-SK, tr-TR, uk-UA, vi-VN, zh-CN, zh-TW |
 
 ## Разработка
 

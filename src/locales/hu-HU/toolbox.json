@@ -135,6 +135,9 @@
     "viewSource": "Fooráskód megtekintése a GitHubon"
   },
   "channelArchive": {
+    "markDownloaded": "Letöltöttként jelölés",
+    "unmarkDownloaded": "Jelölés törlése",
+    "markedDownloaded": "Kézzel letöltöttként jelölve",
     "title": "Csatornavideó-archívum",
     "desc": "Enter a channel or space URL to archive all videos, live streams, and shorts",
     "addChannel": "Add Channel",
