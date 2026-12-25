@@ -103,6 +103,7 @@ def windows_session(app,env,version):
     proc=subprocess.Popen([str(app)],cwd=str(app.parent),env=env)
     win=None
     client=None
+    completed=False
     try:
         # Proven native UIA boot method from the v1.1.1 Windows smoke run.
         win=DESKTOP.window(title="YDL GUI",process=proc.pid).wait("visible ready",timeout=55)
@@ -126,6 +127,7 @@ def windows_session(app,env,version):
             print("CDP unavailable on this runner; native UIA remains responsive:",type(err).__name__,flush=True)
             diagnose_debugger(proc.pid)
         yield win,client
+        completed=True
     except BaseException:
         if win:
             dump_controls(win)
@@ -136,6 +138,13 @@ def windows_session(app,env,version):
                 client.invoke("plugin:process|exit",{"code":0})
             with contextlib.suppress(Exception):
                 client.close()
+        if completed and not client and proc.poll() is None:
+            # Real app close, with minimize-to-tray disabled in stock settings.
+            # Let WebView2 flush its profile rather than terminating mid-write.
+            win.close()
+            proc.wait(timeout=30)
+            assert proc.returncode==0,proc.returncode
+            print("Actual native application exited normally",flush=True)
         if proc.poll() is None:
             if client:
                 with contextlib.suppress(subprocess.TimeoutExpired):
@@ -178,11 +187,37 @@ def settings_uia(win,version,change=False):
     if change:
         assert before==0,before
         try:
-            c.iface_toggle.Toggle()
-        except Exception:
             c.click_input()
+        except Exception:
+            c.iface_toggle.Toggle()
     wait(lambda:switch() and switch().iface_toggle.CurrentToggleState==1,"persisted Fast playlist analysis selected",20)
     print("Actual UIA setting on",flush=True)
+    # Configure real app close only once, and require it remains configured.
+    # This control is next to the source-confirmed label, not aria-labeled.
+    if change:
+        label=control(win,"Minimize to tray on close")
+        with contextlib.suppress(Exception):
+            label.iface_scroll_item.ScrollIntoView()
+        def close_switch():
+            y=label.rectangle().mid_point().y
+            candidates=[]
+            for item in win.descendants(control_type="Button"):
+                try:
+                    state=item.iface_toggle.CurrentToggleState
+                    r=item.rectangle()
+                    if abs(r.mid_point().y-y)<15 and r.left>label.rectangle().right:
+                        candidates.append(item)
+                except Exception:
+                    pass
+            return max(candidates,key=lambda c:c.rectangle().left) if candidates else None
+        c=wait(close_switch,"actual minimize to tray switch",20)
+        assert c.iface_toggle.CurrentToggleState==1
+        # Toggle via native accessibility pattern even if offscreen.
+        c.iface_toggle.Toggle()
+        wait(lambda:close_switch() and close_switch().iface_toggle.CurrentToggleState==0,
+             "minimize to tray disabled",20)
+        print("Actual UIA minimize-to-tray switch disabled",flush=True)
+    time.sleep(12)
 
 def seed_db(db,existing,existing_hash):
     # Fixture setup only, via genuine schema6 DB created by stock app. The
@@ -280,6 +315,14 @@ def main():
                 modes.append("stock-UIA")
             time.sleep(3)
         if not seeded_native:
+            # Reopen stock before updating: proves old settings actually reached
+            # persistent storage, independently of the candidate's installer.
+            with windows_session(app,env,OLD) as (win,client):
+                if client:
+                    settings(client.js,True)
+                else:
+                    settings_uia(win,OLD)
+                print("Stock version settings persisted through normal relaunch",flush=True)
             seed_db(db,existing,existing_hash)
         assert_storage(db,existing,existing_hash)
         assert install(candidate,install_dir)==app
@@ -316,7 +359,7 @@ def main():
             "schema6_to7_archive_preserved":True,"manual_mark_relaunch_persisted":True,
             "candidate_relaunch":True,"prior_download_sha256":existing_hash,
             "verification_modes":modes,
-            "method":"native Windows x64 silent NSIS cover installation, actual WebView2 UIA/IPC and independent SQLite; bounded process-tree shutdown; not live updater"})
+            "method":"native Windows x64 silent NSIS cover installation, actual WebView2 UIA/IPC and independent SQLite; normal application exit; bounded process-tree cleanup on failure; not live updater"})
 
 if __name__=="__main__":
     main()
