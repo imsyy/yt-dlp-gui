@@ -1,0 +1,49 @@
+name: Verify exact v1.2.0 Windows x64 NSIS upgrade
+on:
+  push:
+    branches: [test/v120-windows-uia-retry]
+permissions:
+  contents: read
+  actions: read
+env:
+  EXPECTED_TAG_SHA: '781c0a50d35accfc279673c43e50b2d9c16be371'
+  EXPECTED_RELEASE_RUN_ID: '51748087572'
+  EXPECTED_RELEASE_ID: '497072028'
+jobs:
+  windows-x64-upgrade:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download exact successful verifier report and signed release build artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Fetch-Artifact($id,$sha,$dest) {
+            $archive = Join-Path $env:RUNNER_TEMP ("artifact-" + $id + ".zip")
+            curl.exe --fail --location --silent --show-error --retry 2 -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/imsyy/yt-dlp-gui/actions/artifacts/$id/zip" -o $archive
+            if ($LASTEXITCODE -ne 0) { throw "Artifact GET failed: $id" }
+            if ((Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant() -ne $sha) { throw "Artifact hash mismatch: $id" }
+            Expand-Archive -LiteralPath $archive -DestinationPath $dest
+            Write-Output "Exact artifact $id hash verified"
+          }
+          Fetch-Artifact 17840520779 '95e2218eaff356f94bbab6e1306e8d24a90a8adee2210cff5d5825c3727c0b4a' verification
+          Fetch-Artifact 17834810296 '416da605f4c19382b953f71b893aaac82b1cb88faded30f79b527d75586445b1' candidate
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install websocket-client==1.8.0 pywinauto==0.6.8
+      - name: Native Windows x64 NSIS cover upgrade and schema7 via IPC or UIA
+        env:
+          PYTHONUTF8: '1'
+        run: python scripts/packaging/test-v120-windows-uia-retry-ci.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v120-windows-x64-nsis-upgrade-smoke
+          path: verification/windows-x64-nsis-upgrade.json
+          if-no-files-found: error
+          retention-days: 7
