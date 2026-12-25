@@ -323,7 +323,7 @@ const handleBatchSearch = async (): Promise<void> => {
   const quick = settingStore.homeDownloadBehavior === "quick";
   const fastPlaylistMode = !quick && settingStore.fastPlaylistAnalysis;
   batchParsing.value = true;
-  let succeededCount = 0;
+  const submittedUrls = new Set<string>();
   let incompleteCount = 0;
   const preparingTasks = new Map<string, string>();
   if (quick) {
@@ -345,7 +345,7 @@ const handleBatchSearch = async (): Promise<void> => {
       if (fetchedData) {
         historyStore.add(targetUrl, fetchedData.videoInfo.title);
         if (await handleParsedData(fetchedData, quick, preparingTasks.get(targetUrl))) {
-          succeededCount += 1;
+          submittedUrls.add(targetUrl);
           if (fetchedData.playlistIncomplete) incompleteCount += 1;
         }
       } else {
@@ -357,6 +357,7 @@ const handleBatchSearch = async (): Promise<void> => {
     batchParsing.value = false;
   }
 
+  const succeededCount = submittedUrls.size;
   if (succeededCount > 0) {
     if (incompleteCount > 0) {
       window.$message.warning(
@@ -367,15 +368,24 @@ const handleBatchSearch = async (): Promise<void> => {
         }),
       );
     } else {
-      window.$message.success(
+      const messageType = !quick && succeededCount < targetUrls.length ? "warning" : "success";
+      window.$message[messageType](
         translate("home.batchComplete", {
           succeeded: succeededCount,
           failed: targetUrls.length - succeededCount,
         }),
       );
     }
-    batchInput.value = "";
-    if (!quick) router.push({ name: "pending" });
+    if (quick) {
+      batchInput.value = "";
+    } else {
+      // 仅移除已提交的链接；解析失败的链接和期间新增的链接留在首页，避免切页后丢失。
+      const remainingUrls = Array.from(new Set([...targetUrls, ...batchUrls.value])).filter(
+        (targetUrl) => !submittedUrls.has(targetUrl),
+      );
+      batchInput.value = remainingUrls.join("\n");
+      if (remainingUrls.length === 0) router.push({ name: "pending" });
+    }
   } else {
     window.$message.error(translate("home.batchAllFailed"));
   }
