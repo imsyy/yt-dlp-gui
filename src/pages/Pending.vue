@@ -156,9 +156,10 @@ const handleDownload = async () => {
           v-for="item in pendingStore.items"
           :key="item.id"
           :name="item.id"
-          :tab="tabLabel(item.videoInfo.title)"
           display-directive="show"
-        />
+        >
+          <template #tab>{{ tabLabel(item.videoInfo.title) }}</template>
+        </n-tab-pane>
       </n-tabs>
 
       <div v-if="activeItem" :key="activeItem.id" class="pending-content">
