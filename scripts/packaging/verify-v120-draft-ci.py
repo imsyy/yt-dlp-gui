@@ -394,16 +394,10 @@ def main():
     check_tag()
     run_info = run_checks()
     assert api(f"repos/{REPO}/releases/latest")["tag_name"] == "v1.1.2"
-    releases = []
-    for page in range(1, 1001):
-        batch = api(f"repos/{REPO}/releases?per_page=100&page={page}")
-        releases.extend(batch)
-        if len(batch) < 100:
-            break
-    else:
-        raise AssertionError("release pagination did not terminate")
-    matching = [r for r in releases if r["tag_name"] == TAG]
-    assert len(matching) == 1 and matching[0]["id"] == RELEASE_ID, ("Draft not visible or duplicate tag", len(releases), [r["id"] for r in matching])
+    # The authenticated Octokit step checks the complete release list. GH CLI's
+    # list endpoint returned only 15 public releases; use the exact scoped ID.
+    identity = json.loads(pathlib.Path("verification/draft-identity.json").read_text())
+    assert identity["release_id"] == RELEASE_ID and identity["tag"] == TAG and identity["draft"] is True
     draft = api(f"repos/{REPO}/releases/{RELEASE_ID}")
     assert draft["tag_name"] == TAG
     assert draft["draft"] and not draft["prerelease"] and draft["published_at"] is None
