@@ -186,10 +186,22 @@ def settings_uia(win,version,change=False):
     before=c.iface_toggle.CurrentToggleState
     if change:
         assert before==0,before
-        try:
-            c.click_input()
-        except Exception:
-            c.iface_toggle.Toggle()
+        # Physical click can be lost while the hosted runner's desktop changes
+        # focus; prefer the real UIA Toggle pattern, then conditionally retry
+        # through the input route only if the observed state is still off.
+        for attempt in range(4):
+            c=switch()
+            if c.iface_toggle.CurrentToggleState==1:
+                break
+            try:
+                if attempt%2==0:
+                    c.iface_toggle.Toggle()
+                else:
+                    c.set_focus()
+                    c.click_input()
+            except Exception:
+                pass
+            time.sleep(2)
     wait(lambda:switch() and switch().iface_toggle.CurrentToggleState==1,"persisted Fast playlist analysis selected",20)
     print("Actual UIA setting on",flush=True)
     # Configure real app close only once, and require it remains configured.
