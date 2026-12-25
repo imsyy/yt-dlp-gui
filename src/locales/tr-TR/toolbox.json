@@ -135,6 +135,9 @@
     "viewSource": "GitHub'da kaynağı görüntüle"
   },
   "channelArchive": {
+    "markDownloaded": "İndirildi olarak işaretle",
+    "unmarkDownloaded": "İşareti kaldır",
+    "markedDownloaded": "Elle indirildi olarak işaretlendi",
     "title": "Kanal Video Arşivi",
     "desc": "Tüm videoları, canlı yayınları ve kısa videoları arşivlemek için bir kanal bağlantısı girin",
     "addChannel": "Kanal Ekle",

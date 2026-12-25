@@ -135,6 +135,9 @@
     "viewSource": "عرض المصدر على GitHub"
   },
   "channelArchive": {
+    "markDownloaded": "تحديد كمُنزَّل",
+    "unmarkDownloaded": "إلغاء علامة التنزيل",
+    "markedDownloaded": "تم تحديده كمُنزَّل يدويًا",
     "title": "أرشيف فيديوهات القنوات",
     "desc": "Enter a channel or space URL to archive all videos, live streams, and shorts",
     "addChannel": "Add Channel",

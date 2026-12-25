@@ -195,6 +195,9 @@
     "viewSource": "在 GitHub 查看源码"
   },
   "channelArchive": {
+    "markDownloaded": "标记为已下载",
+    "unmarkDownloaded": "取消已下载标记",
+    "markedDownloaded": "已手动标记为下载完成",
     "title": "频道视频归档",
     "desc": "输入频道或空间主页链接，自动获取并归档其全部视频、直播与短视频",
     "addChannel": "添加频道",

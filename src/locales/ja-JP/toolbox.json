@@ -135,6 +135,9 @@
     "viewSource": "GitHub でソースを見る"
   },
   "channelArchive": {
+    "markDownloaded": "ダウンロード済みにする",
+    "unmarkDownloaded": "済みマークを解除",
+    "markedDownloaded": "手動でダウンロード済みに設定",
     "title": "チャンネル動画アーカイブ",
     "desc": "YouTube や Bilibili のチャンネルから動画・Shorts・配信アーカイブをローカルに保存し差分更新に対応",
     "addChannel": "チャンネルを追加",

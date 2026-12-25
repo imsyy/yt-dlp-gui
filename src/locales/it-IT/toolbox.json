@@ -135,6 +135,9 @@
     "viewSource": "Vedi sorgente su GitHub"
   },
   "channelArchive": {
+    "markDownloaded": "Segna come scaricato",
+    "unmarkDownloaded": "Rimuovi contrassegno",
+    "markedDownloaded": "Contrassegnato manualmente come scaricato",
     "title": "Archivio video canale",
     "desc": "Inserisci l'URL di un canale o spazio per archiviare tutti i video, le dirette e gli Shorts",
     "addChannel": "Aggiungi canale",

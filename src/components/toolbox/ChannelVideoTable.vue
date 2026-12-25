@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import { NButton, NEllipsis, NFlex, NIcon, NText, NTooltip } from "naive-ui";
+import IconMdiCheckCircle from "~icons/mdi/check-circle";
 import IconMdiContentCopy from "~icons/mdi/content-copy";
 import IconMdiDownload from "~icons/mdi/download";
 import IconMdiOpenInNew from "~icons/mdi/open-in-new";
@@ -21,6 +22,7 @@ const { t } = useI18n();
 const props = defineProps<{
   videos: ChannelVideoRecord[];
   loading: boolean;
+  marking: boolean;
   /** 当前筛选条件下的归档总数 */
   total: number;
 }>();
@@ -28,6 +30,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: "send", video: ChannelVideoRecord): void;
   (e: "batch-send", videos: ChannelVideoRecord[]): void;
+  (e: "mark-downloaded", videos: ChannelVideoRecord[], downloaded: boolean): void;
   (e: "copy", video: ChannelVideoRecord): void;
   (e: "open", video: ChannelVideoRecord): void;
 }>();
@@ -44,6 +47,13 @@ const checkedVideos = computed(() => {
   return props.videos.filter((video) => keys.has(video.id));
 });
 
+/** 全部选中项已标记时允许取消，否则统一标记为已下载 */
+const allCheckedDownloaded = computed(
+  () =>
+    checkedVideos.value.length > 0 &&
+    checkedVideos.value.every((video) => video.manuallyDownloaded),
+);
+
 // 列表重新加载后旧选中项已不存在，直接清空
 watch(
   () => props.videos,
@@ -53,6 +63,8 @@ watch(
 );
 
 const rowKey = (video: ChannelVideoRecord) => video.id;
+const rowClassName = (video: ChannelVideoRecord) =>
+  video.manuallyDownloaded ? "manually-downloaded" : "";
 
 const sortOptions = computed<SelectOption[]>(() => [
   { label: t("channelArchive.sortPublished"), value: "published_at" },
@@ -105,6 +117,20 @@ const columns = computed<DataTableColumns<ChannelVideoRecord>>(() => [
                 })
               : h("div", { class: "video-thumb empty-thumb" }),
             h(NEllipsis, { lineClamp: 2, tooltip: true }, { default: () => row.title || "-" }),
+            row.manuallyDownloaded
+              ? h(
+                  NText,
+                  {
+                    type: "success",
+                    role: "img",
+                    "aria-label": t("channelArchive.markedDownloaded"),
+                    title: t("channelArchive.markedDownloaded"),
+                  },
+                  {
+                    default: () => h(NIcon, { size: 18 }, { default: () => h(IconMdiCheckCircle) }),
+                  },
+                )
+              : null,
           ],
         },
       ),
@@ -174,8 +200,8 @@ const columns = computed<DataTableColumns<ChannelVideoRecord>>(() => [
       </n-radio-group>
     </template>
 
-    <n-flex align="center" justify="space-between" :size="8" :wrap="false">
-      <n-flex align="center" :size="8" :wrap="false">
+    <n-flex align="center" justify="space-between" :size="8">
+      <n-flex align="center" :size="8">
         <n-input
           v-model:value="searchQuery"
           clearable
@@ -202,19 +228,39 @@ const columns = computed<DataTableColumns<ChannelVideoRecord>>(() => [
         </n-button>
       </n-flex>
 
-      <n-button
-        type="primary"
-        secondary
-        size="small"
-        :disabled="checkedVideos.length === 0"
-        @click="emit('batch-send', checkedVideos)"
-      >
-        <template #icon>
-          <n-icon><icon-mdi-download /></n-icon>
-        </template>
-        {{ $t("channelArchive.sendToDownload")
-        }}{{ checkedVideos.length > 0 ? ` (${checkedVideos.length})` : "" }}
-      </n-button>
+      <n-flex align="center" :size="8">
+        <n-button
+          secondary
+          size="small"
+          :loading="marking"
+          :disabled="loading || marking || checkedVideos.length === 0"
+          @click="emit('mark-downloaded', checkedVideos, !allCheckedDownloaded)"
+        >
+          <template #icon>
+            <n-icon><IconMdiCheckCircle /></n-icon>
+          </template>
+          {{
+            $t(
+              allCheckedDownloaded
+                ? "channelArchive.unmarkDownloaded"
+                : "channelArchive.markDownloaded",
+            )
+          }}
+        </n-button>
+        <n-button
+          type="primary"
+          secondary
+          size="small"
+          :disabled="checkedVideos.length === 0"
+          @click="emit('batch-send', checkedVideos)"
+        >
+          <template #icon>
+            <n-icon><icon-mdi-download /></n-icon>
+          </template>
+          {{ $t("channelArchive.sendToDownload")
+          }}{{ checkedVideos.length > 0 ? ` (${checkedVideos.length})` : "" }}
+        </n-button>
+      </n-flex>
     </n-flex>
 
     <n-data-table
@@ -222,6 +268,7 @@ const columns = computed<DataTableColumns<ChannelVideoRecord>>(() => [
       :columns="columns"
       :data="videos"
       :row-key="rowKey"
+      :row-class-name="rowClassName"
       :loading="loading"
       flex-height
       virtual-scroll
@@ -251,6 +298,10 @@ const columns = computed<DataTableColumns<ChannelVideoRecord>>(() => [
     flex: 1;
     min-height: 0;
   }
+}
+
+.video-table-card :deep(.manually-downloaded .n-data-table-td) {
+  background-image: linear-gradient(rgba(24, 160, 88, 0.13), rgba(24, 160, 88, 0.13));
 }
 
 .video-table-card :deep(.video-thumb) {

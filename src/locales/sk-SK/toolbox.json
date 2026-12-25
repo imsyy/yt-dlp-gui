@@ -135,6 +135,9 @@
     "viewSource": "Zobraziť zdrojový kód na GitHub-e"
   },
   "channelArchive": {
+    "markDownloaded": "Označiť ako stiahnuté",
+    "unmarkDownloaded": "Zrušiť označenie",
+    "markedDownloaded": "Ručne označené ako stiahnuté",
     "title": "Archivovať videá kanála",
     "desc": "Zadajte URL kanála alebo stránku, aby ste archivovali všetky videá, živé prenosy a krátke videá",
     "addChannel": "Pridať kanál",

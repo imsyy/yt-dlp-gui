@@ -135,6 +135,9 @@
     "viewSource": "在 GitHub 查看原始碼"
   },
   "channelArchive": {
+    "markDownloaded": "標記為已下載",
+    "unmarkDownloaded": "取消已下載標記",
+    "markedDownloaded": "已手動標記為下載完成",
     "title": "頻道影片歸檔",
     "desc": "輸入頻道或空間首頁連結，自動獲取並歸檔其全部影片、直播與短片",
     "addChannel": "新增頻道",

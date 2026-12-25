@@ -135,6 +135,9 @@
     "viewSource": "Переглянути вихідний код на GitHub"
   },
   "channelArchive": {
+    "markDownloaded": "Позначити як завантажене",
+    "unmarkDownloaded": "Зняти позначку",
+    "markedDownloaded": "Вручну позначено як завантажене",
     "title": "Архів відео каналів",
     "desc": "Enter a channel or space URL to archive all videos, live streams, and shorts",
     "addChannel": "Add Channel",

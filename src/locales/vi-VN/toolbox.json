@@ -135,6 +135,9 @@
     "viewSource": "Xem mã nguồn trên GitHub"
   },
   "channelArchive": {
+    "markDownloaded": "Đánh dấu đã tải xuống",
+    "unmarkDownloaded": "Bỏ đánh dấu",
+    "markedDownloaded": "Được đánh dấu đã tải xuống thủ công",
     "title": "Lưu trữ video kênh",
     "desc": "Enter a channel or space URL to archive all videos, live streams, and shorts",
     "addChannel": "Add Channel",
