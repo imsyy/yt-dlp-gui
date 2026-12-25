@@ -26,7 +26,7 @@ yt-dlp is powerful, but its command-line interface can be intimidating. **yt-dlp
 - **Zero config to start** — paste a link, pick a quality, click download
 - **Native & lightweight** — built with Tauri 2 + Rust, ~10 MB installer, low memory usage
 - **Cross-platform** — Windows, macOS, and Linux
-- **Multilingual** — 7 languages with auto-detection
+- **Multilingual** — 17 interface languages with auto-detection and English fallback
 
 ## Features
 
@@ -161,7 +161,7 @@ The extension is bundled with the app — no separate download required.
 | UI | [Naive UI](https://www.naiveui.com/) |
 | State | [Pinia](https://pinia.vuejs.org/) with persistence |
 | Build | [Vite](https://vitejs.dev/) |
-| i18n | [Vue I18n](https://vue-i18n.intlify.dev/) — zh-CN, zh-TW, en-US, ja-JP, ko-KR, es-ES, ru-RU |
+| i18n | [Vue I18n](https://vue-i18n.intlify.dev/) — ar-EG, de-DE, en-US, es-ES, fr-FR, hu-HU, it-IT, ja-JP, ko-KR, pt-BR, ru-RU, sk-SK, tr-TR, uk-UA, vi-VN, zh-CN, zh-TW |
 
 ## Development
 
