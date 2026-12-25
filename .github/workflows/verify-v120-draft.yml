@@ -1,0 +1,157 @@
+name: Verify exact v1.2.0 draft
+on:
+  push:
+    branches: [test/v120-draft-verification]
+permissions:
+  contents: read
+env:
+  EXPECTED_TAG_SHA: "__EXACT_TAG_SHA__"
+  EXPECTED_RELEASE_RUN_ID: "__EXACT_RELEASE_RUN_ID__"
+  EXPECTED_RELEASE_ID: "__EXACT_RELEASE_ID__"
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    # GitHub exposes draft release assets only with write repository permission.
+    # The verifier only invokes explicit GET requests; no publication or mutation.
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install validation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y 7zip rpm rpm2cpio cpio libarchive-tools libsodium23 binutils
+          mkdir -p "$RUNNER_TEMP/minisign-0.12"
+          curl --fail --location --silent --show-error --retry 2 https://deb.debian.org/debian/pool/main/m/minisign/minisign_0.12-1_amd64.deb -o "$RUNNER_TEMP/minisign.deb"
+          echo "4a3f9611a0e363e5c574129dc0195ba951c6be4b8f7ac13d64880000e3b22ebe  $RUNNER_TEMP/minisign.deb" | sha256sum -c -
+          dpkg-deb -x "$RUNNER_TEMP/minisign.deb" "$RUNNER_TEMP/minisign-0.12"
+      - name: Verify exact release matrix, public-key signatures, selectors and installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MINISIGN: ${{ runner.temp }}/minisign-0.12/usr/bin/minisign
+        run: python3 scripts/packaging/verify-v120-draft-ci.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v120-draft-verification
+          path: verification/report.json
+          if-no-files-found: error
+          retention-days: 7
+  linux-appimage-upgrade:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: v120-draft-verification
+          path: verification
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-x86_64-unknown-linux-gnu
+          path: candidate
+          github-token: ${{ github.token }}
+          run-id: ${{ env.EXPECTED_RELEASE_RUN_ID }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install isolated GUI smoke dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webkit2gtk-driver xvfb xauth ffmpeg libgnutls28-dev libayatana-appindicator3-1
+          cargo install tauri-driver --locked
+      - name: Native AppImage cover upgrade, ABI and schema7 check
+        run: xvfb-run -a dbus-run-session -- python3 scripts/packaging/test-v120-appimage-upgrade-ci.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v120-linux-appimage-upgrade-smoke
+          path: verification/linux-appimage-upgrade.json
+          if-no-files-found: error
+          retention-days: 7
+  linux-deb-smoke:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            arch: amd64
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-22.04-arm
+            arch: arm64
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: v120-draft-verification
+          path: verification
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: candidate
+          github-token: ${{ github.token }}
+          run-id: ${{ env.EXPECTED_RELEASE_RUN_ID }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install isolated native GUI smoke dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webkit2gtk-driver xvfb xauth ffmpeg
+          cargo install tauri-driver --locked
+      - name: Exact signed Debian package install, data and managed tool smoke
+        run: xvfb-run -a dbus-run-session -- python3 scripts/packaging/test-v120-deb-ci.py ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v120-linux-deb-${{ matrix.arch }}-smoke
+          path: verification/linux-deb-${{ matrix.arch }}.json
+          if-no-files-found: error
+          retention-days: 7
+  windows-x64-upgrade:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: v120-draft-verification
+          path: verification
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-x86_64-pc-windows-msvc
+          path: candidate
+          github-token: ${{ github.token }}
+          run-id: ${{ env.EXPECTED_RELEASE_RUN_ID }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install websocket-client==1.8.0
+      - name: Native Windows x64 NSIS cover upgrade and schema7
+        env:
+          PYTHONUTF8: '1'
+        run: python scripts/packaging/test-v120-windows-upgrade-ci.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v120-windows-x64-nsis-upgrade-smoke
+          path: verification/windows-x64-nsis-upgrade.json
+          if-no-files-found: error
+          retention-days: 7
