@@ -394,10 +394,18 @@ def main():
     check_tag()
     run_info = run_checks()
     assert api(f"repos/{REPO}/releases/latest")["tag_name"] == "v1.1.2"
-    releases = api(f"repos/{REPO}/releases?per_page=100")
+    releases = []
+    for page in range(1, 1001):
+        batch = api(f"repos/{REPO}/releases?per_page=100&page={page}")
+        releases.extend(batch)
+        if len(batch) < 100:
+            break
+    else:
+        raise AssertionError("release pagination did not terminate")
     matching = [r for r in releases if r["tag_name"] == TAG]
-    assert len(matching) == 1, "Draft not visible or duplicate tag"
-    draft = matching[0]
+    assert len(matching) == 1 and matching[0]["id"] == RELEASE_ID, ("Draft not visible or duplicate tag", len(releases), [r["id"] for r in matching])
+    draft = api(f"repos/{REPO}/releases/{RELEASE_ID}")
+    assert draft["tag_name"] == TAG
     assert draft["draft"] and not draft["prerelease"] and draft["published_at"] is None
     assert draft["target_commitish"] in {SHA, "master", "refs/heads/master"}
     release_id = draft["id"]
