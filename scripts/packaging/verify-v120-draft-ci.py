@@ -402,6 +402,8 @@ def main():
     assert draft["target_commitish"] in {SHA, "master", "refs/heads/master"}
     release_id = draft["id"]
     assert release_id == RELEASE_ID, (release_id, RELEASE_ID)
+    body_sha256 = hashlib.sha256((draft["body"] or "").encode("utf-8")).hexdigest()
+    assert body_sha256 == "92c744c8967a0727981c355c552375fac79e4c2225e3be2635c5be59e5e0bd9b", "Draft notes changed after finalization"
     rows = api(f"repos/{REPO}/releases/{release_id}/assets?per_page=100")
     metadata = {a["name"]: a for a in rows}
     assert len(rows) == len(metadata) == 23 and set(metadata) == ALL_ASSETS, sorted(metadata)
@@ -424,13 +426,14 @@ def main():
     check_tag()
     after = api(f"repos/{REPO}/releases/{release_id}")
     assert after["draft"] and after["tag_name"] == TAG
+    assert hashlib.sha256((after["body"] or "").encode("utf-8")).hexdigest() == body_sha256
     assert {a["name"]:(a["id"], a["size"], a.get("digest")) for a in after["assets"]} == {
         name:(a["id"], a["size"], a.get("digest")) for name,a in metadata.items()
     }
     assert api(f"repos/{REPO}/releases/latest")["tag_name"] == "v1.1.2"
     report = {
         "repo": REPO, "tag": TAG, "tag_sha": SHA, "release_id": release_id,
-        "release_target_commitish": draft["target_commitish"],
+        "release_target_commitish": draft["target_commitish"], "body_sha256": body_sha256,
         "draft": True, "release_run": run_info, "assets": assets, "manifest_sha256": assets["latest.json"]["sha256"],
         "updater_selectors": selections, "signature_count": 10, "ci_package_matches": ci,
         "ci_signature_matches": ci_sigs,
