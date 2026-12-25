@@ -1,0 +1,22 @@
+name: Publish verified v1.2.0
+on:
+  push:
+    branches: [ci/publish-v1.2.0]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-v1.2.0
+jobs:
+  publish:
+    if: github.repository == 'imsyy/yt-dlp-gui' && github.ref == 'refs/heads/ci/publish-v1.2.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Recheck immutable reports and publish only verified draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/packaging/publish-verified-v120-ci.py
