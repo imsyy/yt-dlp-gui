@@ -31,6 +31,7 @@ fn ytdlp_asset_for_platform(os: &str, arch: &str) -> &'static str {
         ("windows", "aarch64") => "yt-dlp_arm64.exe",
         ("windows", _) => "yt-dlp.exe",
         ("macos", _) => "yt-dlp_macos",
+        ("linux", "aarch64") => "yt-dlp_linux_aarch64",
         _ => "yt-dlp_linux",
     }
 }
@@ -133,7 +134,7 @@ mod tests {
     use super::ytdlp_asset_for_platform;
 
     #[test]
-    fn selects_native_ytdlp_for_windows_on_arm_only() {
+    fn selects_native_ytdlp_for_supported_platforms() {
         assert_eq!(
             ytdlp_asset_for_platform("windows", "aarch64"),
             "yt-dlp_arm64.exe"
@@ -141,5 +142,9 @@ mod tests {
         assert_eq!(ytdlp_asset_for_platform("windows", "x86_64"), "yt-dlp.exe");
         assert_eq!(ytdlp_asset_for_platform("macos", "aarch64"), "yt-dlp_macos");
         assert_eq!(ytdlp_asset_for_platform("linux", "x86_64"), "yt-dlp_linux");
+        assert_eq!(
+            ytdlp_asset_for_platform("linux", "aarch64"),
+            "yt-dlp_linux_aarch64"
+        );
     }
 }
