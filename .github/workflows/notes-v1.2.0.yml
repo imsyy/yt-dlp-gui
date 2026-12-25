@@ -1,0 +1,44 @@
+name: Finalize v1.2.0 draft notes
+on:
+  push:
+    branches: [ci/notes-v1.2.0]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  notes:
+    if: github.repository == 'imsyy/yt-dlp-gui' && github.ref == 'refs/heads/ci/notes-v1.2.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Preserve generated notes and clarify download preset migration
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const assert = require('node:assert/strict');
+            const crypto = require('node:crypto');
+            const { owner, repo } = context.repo;
+            const expected = '781c0a50d35accfc279673c43e50b2d9c16be371', release_id = 497072028;
+            const tag = (await github.rest.git.getRef({ owner, repo, ref: 'tags/v1.2.0' })).data;
+            assert.equal(tag.object.sha, expected);
+            const run = (await github.rest.actions.getWorkflowRun({ owner, repo, run_id: 51748087572 })).data;
+            assert.equal(run.head_sha, expected);
+            assert.equal(run.status, 'completed');
+            assert.equal(run.conclusion, 'success');
+            const r = (await github.rest.repos.getRelease({ owner, repo, release_id })).data;
+            assert.equal(r.tag_name, 'v1.2.0');
+            assert.equal(r.draft, true);
+            assert.equal(r.assets.length, 23);
+            assert.equal((await github.rest.repos.getLatestRelease({ owner, repo })).data.tag_name, 'v1.1.2');
+            const old = r.body || '';
+            assert(old.includes('/pull/142') || old.includes('#142'), 'Expected generated PR notes missing');
+            const note = '## Processing presets\n\nPending → Extra Options presets change download arguments only. To change the arguments used to discover formats, edit Settings → Custom Args and analyze the URL again from Home; Refresh keeps the original analysis arguments.\n\n';
+            const annotated = old.includes('Refresh keeps the original analysis arguments') ? old : note + old;
+            if (annotated !== old) {
+              await github.rest.repos.updateRelease({ owner, repo, release_id, body: annotated });
+            }
+            const latest = (await github.rest.repos.getRelease({ owner, repo, release_id })).data;
+            assert.equal(latest.draft, true);
+            assert.equal(latest.body, annotated);
+            assert.deepEqual(latest.assets.map(a => [a.id,a.size,a.digest]).sort(), r.assets.map(a => [a.id,a.size,a.digest]).sort());
+            core.notice(JSON.stringify({ release_id, draft: latest.draft, asset_count: latest.assets.length, body_sha256: crypto.createHash('sha256').update(annotated).digest('hex'), body: annotated }));
