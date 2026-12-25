@@ -91,47 +91,53 @@ export const useChannelArchive = () => {
   const syncProgress = ref<Record<string, ChannelSyncProgressPayload>>({});
   const enrichProgress = ref<Record<string, ChannelEnrichProgressPayload>>({});
 
-  /** 组装一次归档视频查询，列表与导出共用同一组筛选条件 */
-  const buildQuery = (channelId: string, page: number): ChannelVideosQuery => ({
-    channelId,
-    contentType: contentType.value,
-    query: debouncedSearch.value.trim() || undefined,
-    sortBy: sortBy.value,
-    sortOrder: sortOrder.value,
-    page,
-    pageSize: PAGE_FETCH_SIZE,
-  });
-
   /** 拉取当前频道的全部归档视频，虚拟列表负责渲染 */
+  let videoLoadGeneration = 0;
   const loadVideos = async () => {
+    const generation = ++videoLoadGeneration;
     const channelId = activeChannelId.value;
     if (!channelId) {
       videos.value = [];
       total.value = 0;
+      videosLoading.value = false;
       return;
     }
+
+    const query: ChannelVideosQuery = {
+      channelId,
+      contentType: contentType.value,
+      query: debouncedSearch.value.trim() || undefined,
+      sortBy: sortBy.value,
+      sortOrder: sortOrder.value,
+      page: 1,
+      pageSize: PAGE_FETCH_SIZE,
+    };
+    const isCurrent = () =>
+      generation === videoLoadGeneration && activeChannelId.value === channelId;
 
     videosLoading.value = true;
     try {
       const items: ChannelVideoRecord[] = [];
       let nextPage = 1;
+      let resultTotal = 0;
       while (true) {
         const result = await invoke<ChannelVideosPage>("channel_get_videos", {
-          query: buildQuery(channelId, nextPage),
+          query: { ...query, page: nextPage },
         });
+        // 筛选条件或频道变化后，旧请求不再继续翻页或更新状态
+        if (!isCurrent()) return;
         items.push(...result.items);
-        total.value = result.total;
+        resultTotal = result.total;
         // 单次请求有条数上限，按总数翻页直到取完
-        if (result.items.length === 0 || items.length >= result.total) break;
+        if (result.items.length === 0 || items.length >= resultTotal) break;
         nextPage += 1;
       }
-      // 请求期间可能已切换频道，丢弃过期结果
-      if (activeChannelId.value !== channelId) return;
       videos.value = items;
+      total.value = resultTotal;
     } catch (error: unknown) {
-      showErrorDialog(String(error));
+      if (isCurrent()) showErrorDialog(String(error));
     } finally {
-      videosLoading.value = false;
+      if (isCurrent()) videosLoading.value = false;
     }
   };
 
@@ -360,6 +366,7 @@ export const useChannelArchive = () => {
   });
 
   onUnmounted(() => {
+    videoLoadGeneration += 1;
     unlistenProgress?.();
     unlistenProgress = null;
     unlistenEnrich?.();
