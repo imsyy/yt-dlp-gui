@@ -2,7 +2,13 @@ import { defineStore } from "pinia";
 import { useSettingStore } from "@/stores/setting";
 import { getCodecKey, selectPreferredAudioFormat } from "@/utils/formats";
 import { remapPlaylistSelection } from "@/utils/playlist";
-import type { FetchedVideoData, PendingItem, VideoFormat, VideoInfo } from "@/types";
+import type {
+  FetchedVideoData,
+  PendingItem,
+  ProcessingArgs,
+  VideoFormat,
+  VideoInfo,
+} from "@/types";
 
 const generateId = () => `pd_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -57,6 +63,10 @@ const selectSubtitleInAppLanguage = (info: VideoInfo, locale: string): string[] 
 export const createPendingItem = (data: FetchedVideoData, quick = false): PendingItem => {
   const settingStore = useSettingStore();
   const maxHeight = quick ? settingStore.quickMaxHeight : undefined;
+  const defaultCustomArgs = quick
+    ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
+    : settingStore.defaultCustomArgs;
+  const analysisCustomArgs = data.analysisCustomArgs ?? defaultCustomArgs;
   return {
     ...data,
     id: generateId(),
@@ -96,9 +106,8 @@ export const createPendingItem = (data: FetchedVideoData, quick = false): Pendin
     remuxFormat: quick ? settingStore.quickRemuxFormat : settingStore.defaultRemuxFormat,
     limitRate: quick ? settingStore.quickLimitRate : settingStore.defaultLimitRate,
     ffmpegArgs: quick ? settingStore.quickFfmpegArgs : settingStore.defaultFfmpegArgs,
-    customArgs: quick
-      ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
-      : settingStore.defaultCustomArgs,
+    customArgs: analysisCustomArgs,
+    analysisCustomArgs,
     titleRegex: settingStore.titleRegex,
     titleReplacement: settingStore.titleReplacement,
     selectedSubtitles:
@@ -206,6 +215,14 @@ export const usePendingStore = defineStore("pending", () => {
     return wasPlaylist && retainedSelection.length < previousSelection.length;
   };
 
+  /** 将当前处理参数复制到已解析的待下载项，不影响已提交任务或默认设置。 */
+  const applyProcessingArgsToAll = (args: ProcessingArgs): void => {
+    for (const item of items.value) {
+      item.ffmpegArgs = args.ffmpegArgs;
+      item.customArgs = args.customArgs;
+    }
+  };
+
   /**
    * 清空全部待下载项
    */
@@ -221,6 +238,7 @@ export const usePendingStore = defineStore("pending", () => {
     add,
     remove,
     refresh,
+    applyProcessingArgsToAll,
     clear,
   };
 });

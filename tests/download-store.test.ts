@@ -431,6 +431,7 @@ test("edited retries persist the complete task configuration before starting", a
     outputTemplate: "literal%% %(title)s.%(ext)s",
     startTime: 90000,
     endTime: 90100,
+    ffmpegArgs: "-threads 2",
     customArgs: "--sleep-requests 2",
     noMerge: true,
   };
@@ -448,6 +449,8 @@ test("edited retries persist the complete task configuration before starting", a
   expect(starts()).toHaveLength(0);
   edited.subtitles.push("sub:fr");
   edited.downloadDir = "D:/changed-after-submit";
+  edited.ffmpegArgs = "";
+  edited.customArgs = "";
   saving.resolve();
   expect(await retrying).toBe(true);
   expect(store.tasks[0].formatLabel).toBe("detail.audioOnly");
@@ -465,6 +468,7 @@ test("edited retries persist the complete task configuration before starting", a
       embedMetadata: true,
       startTime: 90000,
       endTime: 90100,
+      ffmpegArgs: "-threads 2",
       customArgs: "--sleep-requests 2",
     }),
   });

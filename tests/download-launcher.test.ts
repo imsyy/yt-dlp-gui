@@ -85,6 +85,7 @@ const createItem = (options: Partial<PendingItem> = {}): PendingItem => ({
   limitRate: "",
   ffmpegArgs: "",
   customArgs: "",
+  analysisCustomArgs: "",
   titleRegex: "",
   titleReplacement: "",
   selectedSubtitles: [],
@@ -104,37 +105,49 @@ test.each(processingOptions)(
   },
 );
 
-test("downloads an existing combined file without requiring FFmpeg", async () => {
-  const item = createItem({
-    selectedVideoFormat: "combined",
-    videoFormats: [
-      {
-        format_id: "combined",
-        ext: "mp4",
-        resolution: "720p",
-        height: 720,
-        width: 1280,
-        fps: 30,
-        vcodec: "h264",
-        acodec: "aac",
-        filesize: null,
-        filesize_approx: null,
-        format_note: "",
-        tbr: null,
-        abr: null,
-      },
-    ],
-  });
-  expect(await useDownloadLauncher().launchDownload(item)).toBe("started");
-  expect(invoke).not.toHaveBeenCalledWith("get_ffmpeg_status");
-  expect(addTask).toHaveBeenCalledWith(
-    expect.objectContaining({
-      status: "queued",
-      params: expect.objectContaining({ videoHasAudio: true }),
-    }),
-    undefined,
-  );
-});
+test.each([
+  { ffmpegArgs: "", customArgs: "" },
+  { ffmpegArgs: "", customArgs: "--sleep-requests 2" },
+  { ffmpegArgs: "-threads 2", customArgs: "" },
+])(
+  "downloads an existing combined file without inferring FFmpeg from arbitrary arguments",
+  async (args) => {
+    const item = createItem({
+      ...args,
+      selectedVideoFormat: "combined",
+      videoFormats: [
+        {
+          format_id: "combined",
+          ext: "mp4",
+          resolution: "720p",
+          height: 720,
+          width: 1280,
+          fps: 30,
+          vcodec: "h264",
+          acodec: "aac",
+          filesize: null,
+          filesize_approx: null,
+          format_note: "",
+          tbr: null,
+          abr: null,
+        },
+      ],
+    });
+    expect(await useDownloadLauncher().launchDownload(item)).toBe("started");
+    expect(invoke).not.toHaveBeenCalledWith("get_ffmpeg_status");
+    expect(addTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "queued",
+        params: expect.objectContaining({
+          videoHasAudio: true,
+          ffmpegArgs: args.ffmpegArgs || null,
+          customArgs: args.customArgs || null,
+        }),
+      }),
+      undefined,
+    );
+  },
+);
 
 test("downloads audio-only sources in default mode without requiring FFmpeg", async () => {
   const item = createItem({ selectedAudioFormat: "audio-only" });
@@ -235,6 +248,37 @@ test("queues the snapshotted title rule, including an empty replacement", async 
   expect(addTask).toHaveBeenCalledWith(
     expect.objectContaining({
       params: expect.objectContaining({ titleRegex: pattern, titleReplacement: "" }),
+    }),
+    undefined,
+  );
+});
+
+test("queues the original processing arguments even when fields change during FFmpeg preflight", async () => {
+  let completePreflight!: (value: unknown) => void;
+  vi.mocked(invoke).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        completePreflight = resolve;
+      }),
+  );
+  const item = createItem({
+    selectedVideoFormat: "137",
+    selectedAudioFormat: "140",
+    ffmpegArgs: "-threads 2",
+    customArgs: "--sleep-requests 3",
+  });
+  const launch = useDownloadLauncher().launchDownload(item);
+  item.ffmpegArgs = "";
+  item.customArgs = "";
+  completePreflight({ installed: true, runnable: true });
+  expect(await launch).toBe("started");
+  expect(invoke).toHaveBeenCalledWith("get_ffmpeg_status");
+  expect(addTask).toHaveBeenCalledWith(
+    expect.objectContaining({
+      params: expect.objectContaining({
+        ffmpegArgs: "-threads 2",
+        customArgs: "--sleep-requests 3",
+      }),
     }),
     undefined,
   );

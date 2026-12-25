@@ -1,13 +1,22 @@
 import { defineStore } from "pinia";
 import { setI18nLocale, resolveLocale } from "@/locales";
 import { DEFAULT_OUTPUT_TEMPLATE } from "@/utils/output-template";
-import type { HomeDownloadBehavior, HomeMode, YtdlpChannel } from "@/types";
+import type {
+  HomeDownloadBehavior,
+  HomeMode,
+  ProcessingArgs,
+  ProcessingPreset,
+  YtdlpChannel,
+} from "@/types";
 
 /** 默认最大同时下载数 */
 export const DEFAULT_CONCURRENT_DOWNLOADS = 3;
 /** 最大同时下载数下限/上限 */
 export const MIN_CONCURRENT_DOWNLOADS = 1;
 export const MAX_CONCURRENT_DOWNLOADS = 10;
+export const PROCESSING_DEFAULTS = "defaults";
+export const PROCESSING_NONE = "none";
+export const processingPresetKey = (name: string) => `preset:${name}`;
 
 /**
  * 应用全局偏好配置 Store
@@ -88,6 +97,36 @@ export const useSettingStore = defineStore(
 
     /** 新下载任务默认自定义 yt-dlp 附加参数（如 --sleep-requests 2） */
     const defaultCustomArgs = ref("");
+    const processingPresets = ref<ProcessingPreset[]>([]);
+
+    /** 保存独立的参数副本，避免覆盖已有的同名预设。 */
+    const saveProcessingPreset = (name: string, args: ProcessingArgs): boolean => {
+      const trimmedName = name.trim();
+      if (!trimmedName || processingPresets.value.some((preset) => preset.name === trimmedName)) {
+        return false;
+      }
+      processingPresets.value.push({
+        name: trimmedName,
+        ffmpegArgs: args.ffmpegArgs,
+        customArgs: args.customArgs,
+      });
+      return true;
+    };
+
+    const removeProcessingPreset = (name: string): void => {
+      processingPresets.value = processingPresets.value.filter((preset) => preset.name !== name);
+    };
+
+    /** 将预设解析为当前值的快照，不在任务中保存对预设或默认设置的引用。 */
+    const getProcessingArgs = (key: string): ProcessingArgs | null => {
+      if (key === PROCESSING_DEFAULTS) {
+        return { ffmpegArgs: defaultFfmpegArgs.value, customArgs: defaultCustomArgs.value };
+      }
+      if (key === PROCESSING_NONE) return { ffmpegArgs: "", customArgs: "" };
+      const preset = processingPresets.value.find((item) => processingPresetKey(item.name) === key);
+      return preset ? { ffmpegArgs: preset.ffmpegArgs, customArgs: preset.customArgs } : null;
+    };
+
     const defaultDownloadMode = ref<"default" | "video" | "audio">("default");
     /** 上次主动选择的编码筛选，仅用于初始化新解析任务。 */
     const preferredVideoCodec = ref("all");
@@ -202,6 +241,10 @@ export const useSettingStore = defineStore(
       noOverwrites,
       defaultFfmpegArgs,
       defaultCustomArgs,
+      processingPresets,
+      saveProcessingPreset,
+      removeProcessingPreset,
+      getProcessingArgs,
       defaultDownloadMode,
       preferredVideoCodec,
       preferredAudioCodec,

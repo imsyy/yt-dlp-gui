@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { useSettingStore } from "@/stores/setting";
+import {
+  PROCESSING_DEFAULTS,
+  PROCESSING_NONE,
+  processingPresetKey,
+  useSettingStore,
+} from "@/stores/setting";
 import {
   DEFAULT_OUTPUT_TEMPLATE,
   EXT_SUFFIX,
@@ -8,14 +13,16 @@ import {
   validateOutputTemplate,
 } from "@/utils/output-template";
 import { useI18n } from "vue-i18n";
-import type { VideoInfo } from "@/types";
+import type { ProcessingArgs, VideoInfo } from "@/types";
 
 const { t } = useI18n();
 const settingStore = useSettingStore();
 
 const props = defineProps<{
   videoInfo: VideoInfo;
+  pendingCount?: number;
 }>();
+const emit = defineEmits<{ applyProcessingArgsToAll: [args: ProcessingArgs] }>();
 
 const startTime = defineModel<number | null>("startTime", {
   required: true,
@@ -55,6 +62,64 @@ const remuxFormat = defineModel<string>("remuxFormat", { required: true });
 const limitRate = defineModel<string>("limitRate", { required: true });
 const ffmpegArgs = defineModel<string>("ffmpegArgs", { required: true });
 const customArgs = defineModel<string>("customArgs", { required: true });
+
+const processingPreset = ref<string | null>(null);
+const processingPresetOptions = computed(() => [
+  { label: t("detail.processingDefaults"), value: PROCESSING_DEFAULTS },
+  { label: t("detail.processingNone"), value: PROCESSING_NONE },
+  ...settingStore.processingPresets.map(({ name }) => ({
+    label: name,
+    value: processingPresetKey(name),
+  })),
+]);
+const presetArgs = computed(() =>
+  processingPreset.value ? settingStore.getProcessingArgs(processingPreset.value) : null,
+);
+const selectedSavedPreset = computed(() =>
+  settingStore.processingPresets.find(
+    (preset) => processingPresetKey(preset.name) === processingPreset.value,
+  ),
+);
+const currentProcessingArgs = () => ({
+  ffmpegArgs: ffmpegArgs.value,
+  customArgs: customArgs.value,
+});
+
+const selectProcessingPreset = (key: string) => {
+  const args = settingStore.getProcessingArgs(key);
+  if (!args) return;
+  processingPreset.value = key;
+  ffmpegArgs.value = args.ffmpegArgs;
+  customArgs.value = args.customArgs;
+};
+
+watch([ffmpegArgs, customArgs, presetArgs], () => {
+  if (
+    presetArgs.value?.ffmpegArgs !== ffmpegArgs.value ||
+    presetArgs.value?.customArgs !== customArgs.value
+  ) {
+    processingPreset.value = null;
+  }
+});
+
+const showPresetName = ref(false);
+const presetName = ref("");
+const duplicatePresetName = computed(() =>
+  settingStore.processingPresets.some((preset) => preset.name === presetName.value.trim()),
+);
+const savePreset = () => {
+  const name = presetName.value.trim();
+  if (!settingStore.saveProcessingPreset(name, currentProcessingArgs())) return;
+  processingPreset.value = processingPresetKey(name);
+  showPresetName.value = false;
+  presetName.value = "";
+};
+
+const removePreset = () => {
+  if (!selectedSavedPreset.value) return;
+  settingStore.removeProcessingPreset(selectedSavedPreset.value.name);
+  processingPreset.value = null;
+};
 
 /** 是否为正在直播 */
 const isLive = computed(
@@ -315,6 +380,56 @@ const audioConvertOptions = computed(() => [
       </n-flex>
 
       <n-flex align="center" :size="8">
+        <n-text depth="3" class="option-label">{{ $t("detail.processingPresets") }}</n-text>
+        <n-select
+          :value="processingPreset"
+          :options="processingPresetOptions"
+          :placeholder="$t('detail.selectProcessingPreset')"
+          size="small"
+          style="flex: 1; min-width: 120px"
+          @update:value="selectProcessingPreset"
+        />
+        <n-popover v-model:show="showPresetName" trigger="click" placement="bottom-end">
+          <template #trigger>
+            <n-button size="small" secondary>{{ $t("common.saveAs") }}</n-button>
+          </template>
+          <n-flex vertical :size="8">
+            <n-input
+              v-model:value="presetName"
+              :placeholder="$t('detail.processingPresetName')"
+              :status="duplicatePresetName ? 'error' : undefined"
+              size="small"
+              maxlength="80"
+              @keydown.enter.prevent="savePreset"
+            />
+            <n-text v-if="duplicatePresetName" type="error" style="font-size: 12px">
+              {{ $t("detail.processingPresetNameExists") }}
+            </n-text>
+            <n-button
+              type="primary"
+              size="small"
+              :disabled="!presetName.trim() || duplicatePresetName"
+              @click="savePreset"
+            >
+              {{ $t("common.save") }}
+            </n-button>
+          </n-flex>
+        </n-popover>
+        <n-popconfirm
+          :positive-text="$t('common.confirm')"
+          :negative-text="$t('common.cancel')"
+          @positive-click="removePreset"
+        >
+          <template #trigger>
+            <n-button size="small" secondary :disabled="!selectedSavedPreset">
+              {{ $t("common.remove") }}
+            </n-button>
+          </template>
+          {{ $t("detail.processingRemoveConfirm") }}
+        </n-popconfirm>
+      </n-flex>
+
+      <n-flex align="center" :size="8">
         <n-text depth="3" class="option-label">{{ $t("detail.ffmpegArgs") }}</n-text>
         <n-input
           v-model:value="ffmpegArgs"
@@ -334,6 +449,21 @@ const audioConvertOptions = computed(() => [
           clearable
           style="flex: 1"
         />
+      </n-flex>
+
+      <n-flex align="center" justify="space-between" :size="8">
+        <n-text depth="3" style="font-size: 12px">{{ $t("detail.processingHint") }}</n-text>
+        <n-popconfirm
+          v-if="(pendingCount ?? 0) > 1"
+          :positive-text="$t('common.confirm')"
+          :negative-text="$t('common.cancel')"
+          @positive-click="emit('applyProcessingArgsToAll', currentProcessingArgs())"
+        >
+          <template #trigger>
+            <n-button size="small" secondary>{{ $t("detail.processingApplyAll") }}</n-button>
+          </template>
+          {{ $t("detail.processingApplyAllConfirm", { count: pendingCount }) }}
+        </n-popconfirm>
       </n-flex>
 
       <n-flex align="center" :size="8">

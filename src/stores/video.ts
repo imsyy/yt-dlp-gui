@@ -71,6 +71,7 @@ export const useVideoStore = defineStore("video", () => {
     options: { silent?: boolean; customArgs?: string; fastPlaylist?: boolean } = {},
   ): Promise<FetchedVideoData | null> => {
     const settingStore = useSettingStore();
+    const analysisCustomArgs = options.customArgs ?? settingStore.defaultCustomArgs;
     fetching.value = true;
     try {
       const { cookieFile, cookieBrowser } = await getCookieArgs();
@@ -82,7 +83,7 @@ export const useVideoStore = defineStore("video", () => {
         cookieFile,
         cookieBrowser,
         proxy: settingStore.proxy || null,
-        customArgs: options.customArgs ?? settingStore.defaultCustomArgs,
+        customArgs: analysisCustomArgs,
         fastPlaylist: options.fastPlaylist ?? false,
       });
       let videoInfo: VideoInfo;
@@ -147,6 +148,7 @@ export const useVideoStore = defineStore("video", () => {
 
       return {
         url: targetUrl,
+        analysisCustomArgs,
         videoInfo,
         videoFormats,
         audioFormats,

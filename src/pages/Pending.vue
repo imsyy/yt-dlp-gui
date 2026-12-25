@@ -37,7 +37,6 @@ const persistedOptionSnapshot = computed(() => {
     recodeFormat: item.recodeFormat,
     remuxFormat: item.remuxFormat,
     limitRate: item.limitRate,
-    customArgs: item.customArgs,
   };
 });
 
@@ -56,7 +55,6 @@ watch(persistedOptionSnapshot, (snapshot) => {
   settingStore.defaultRecodeFormat = snapshot.recodeFormat;
   settingStore.defaultRemuxFormat = snapshot.remuxFormat;
   settingStore.defaultLimitRate = snapshot.limitRate;
-  settingStore.defaultCustomArgs = snapshot.customArgs;
 });
 
 const estimatedSize = computed(() => {
@@ -110,7 +108,7 @@ const handleBackToHome = () => {
 const handleRefresh = async () => {
   const item = activeItem.value;
   if (!item) return;
-  const data = await videoStore.fetchVideoInfo(item.url, { customArgs: item.customArgs });
+  const data = await videoStore.fetchVideoInfo(item.url, { customArgs: item.analysisCustomArgs });
   if (data) {
     const selectionChanged = pendingStore.refresh(item.id, data);
     if (selectionChanged) window.$message.warning(t("detail.playlistSelectionChanged"));
@@ -282,8 +280,10 @@ const handleDownload = async () => {
           v-model:limit-rate="activeItem.limitRate"
           v-model:ffmpeg-args="activeItem.ffmpegArgs"
           v-model:custom-args="activeItem.customArgs"
+          :pending-count="pendingStore.items.length"
           :video-info="activeItem.videoInfo as VideoInfo"
           class="section-card"
+          @apply-processing-args-to-all="pendingStore.applyProcessingArgsToAll"
         />
 
         <div ref="dirCardRef" class="section-card">
