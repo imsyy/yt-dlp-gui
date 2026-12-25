@@ -18,11 +18,11 @@ VERIFY_RUN = 51763742574
 VERIFY_SHA = "9f8a6b61a61f7940f9adbef03742fc9b9a6c7533"
 BODY_SHA = "92c744c8967a0727981c355c552375fac79e4c2225e3be2635c5be59e5e0bd9b"
 MANIFEST_SHA = "048a17738d831228b09584afdc201f5062af6bfd368f37feb7f3583c651a9d02"
-WIN_RUN = int("__WIN_RUN__")
-WIN_SHA = "__WIN_SHA__"
-WIN_BRANCH = "__WIN_BRANCH__"
-WIN_JOB = "__WIN_JOB__"
-WIN_JOB_ID = int("__WIN_JOB_ID__")
+WIN_RUN = int("51768066899")
+WIN_SHA = "94892469d72e3e4ae1141dcd89ea7c50d31041b4"
+WIN_BRANCH = "test/v120-windows-uia-retry"
+WIN_JOB = "windows-x64-upgrade"
+WIN_JOB_ID = int("160038638643")
 assert re.fullmatch(r"[0-9a-f]{40}", WIN_SHA) and WIN_RUN > 0 and WIN_JOB_ID > 0
 
 REPORTS = {
@@ -30,7 +30,7 @@ REPORTS = {
     "v120-linux-appimage-upgrade-smoke": (VERIFY_RUN, VERIFY_SHA, 17840815561, "bf4d7891104d532a6f91cadaf558c6d272d3d5347cba33f93891a5e126b99048", "linux-appimage-upgrade.json"),
     "v120-linux-deb-arm64-smoke": (VERIFY_RUN, VERIFY_SHA, 17839628141, "a4b0e143224f081d2c4a2e84aaf1e5b191ba4e9d043bc8b6d9aa32b38cbbdaf7", "linux-deb-arm64.json"),
     "v120-linux-deb-amd64-smoke": (VERIFY_RUN, VERIFY_SHA, 17839474389, "0a40fe9af0236c1e5e1d7a6e10583f1f05b2229c87bf2b86048ffc0d2345df99", "linux-deb-amd64.json"),
-    "v120-windows-x64-nsis-upgrade-smoke": (WIN_RUN, WIN_SHA, int("__WIN_ARTIFACT_ID__"), "__WIN_ARTIFACT_DIGEST__", "windows-x64-nsis-upgrade.json"),
+    "v120-windows-x64-nsis-upgrade-smoke": (WIN_RUN, WIN_SHA, int("17841602013"), "9a0fba1c8339f0440fe502b0f3e32fb5d8642cbdde183a677dbc15d81f22eccf", "windows-x64-nsis-upgrade.json"),
 }
 
 def sha256(data):
@@ -127,6 +127,7 @@ def check_reports(rr):
             assert set(r["tools"]) == {"yt-dlp-stable","yt-dlp-nightly","yt-dlp-master","deno","ffmpeg","ffprobe"}
         if label.startswith("windows"):
             assert r["same_install_path"] is True
+            assert r["verification_modes"] == ["stock-UIA","candidate-UIA","relaunch-UIA"]
     return report
 
 def main():
