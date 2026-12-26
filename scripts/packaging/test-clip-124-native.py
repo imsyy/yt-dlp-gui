@@ -112,11 +112,27 @@ def session(app, env, root):
 def make_fixture(path, delayed=False):
     args = ["/usr/bin/ffmpeg", "-v", "error", "-y"]
     if delayed:
-        args += ["-itsoffset", "5"]
-    run(*args, "-f", "lavfi", "-i", "color=c=blue:s=320x240:r=25",
-        "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-        "-map", "0:v", "-map", "1:a", "-t", "10" if delayed else "3",
-        "-c:v", "libx264", "-c:a", "aac", path)
+        # FFmpeg 4.4's default frame synchronization can fill a delayed
+        # lavfi video stream from zero. Encode it first, then copy the
+        # packets at a five-second offset; stream copy cannot insert frames.
+        video_only = path.with_name("video-only.mp4")
+        run(*args, "-f", "lavfi", "-i", "color=c=blue:s=320x240:r=25:d=5",
+            "-an", "-c:v", "libx264", video_only)
+        run(*args, "-copyts", "-itsoffset", "5", "-i", video_only,
+            "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+            "-map", "0:v", "-map", "1:a", "-t", "10",
+            "-c:v", "copy", "-c:a", "aac", path)
+        # Verify the actual track timestamps, not just the presence of video.
+        start = run("/usr/bin/ffprobe", "-v", "error", "-select_streams", "V:0",
+                    "-show_entries", "stream=start_time", "-of", "csv=p=0",
+                    path, capture_output=True, text=True).stdout.strip()
+        print("delayed source video start_time:", start, flush=True)
+        assert float(start) >= 4.5, f"delayed-source fixture starts at {start}"
+    else:
+        run(*args, "-f", "lavfi", "-i", "color=c=blue:s=320x240:r=25",
+            "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+            "-map", "0:v", "-map", "1:a", "-t", "3",
+            "-c:v", "libx264", "-c:a", "aac", path)
 
 
 def probe(path):
@@ -130,6 +146,7 @@ def probe(path):
 
 def main():
     assert os.environ["CANDIDATE_SHA"] == CANDIDATE
+    fixture_only = sys.argv[1] == "--fixture-only"
     app, yt_source = map(lambda v: pathlib.Path(v).resolve(), sys.argv[1:])
     with tempfile.TemporaryDirectory(prefix="ydl-clip-124-") as td:
         root = pathlib.Path(td)
@@ -188,6 +205,9 @@ def main():
             assert not probe(baseline_file), "fixture did not reproduce the no-video result"
             evidence["baseline"] = {"exit_code":0, "bytes":baseline_file.stat().st_size,
                                     "has_video_packet":False}
+            if fixture_only:
+                print(json.dumps(evidence, indent=2), flush=True)
+                return
 
             with session(app, env, root) as (js, invoke):
                 assert invoke("get_platform") == "linux"

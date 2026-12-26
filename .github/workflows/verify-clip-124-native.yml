@@ -27,7 +27,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth ffmpeg dbus-x11
-          cargo install tauri-driver --locked
       - uses: pnpm/action-setup@v4
         with:
           version: 11.25.0
@@ -40,6 +39,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Real yt-dlp from the official pinned release source
+        run: |
+          git clone --depth=1 --branch 2026.12.12 https://github.com/yt-dlp/yt-dlp.git ytdlp-source
+          test "$(git -C ytdlp-source rev-parse HEAD)" = 86991dfea6bcfd83eb25c29579026f60460aed13
+      - name: Reproduce the fixture on this runner before rebuilding the candidate
+        run: python3 harness/scripts/packaging/test-clip-124-native.py --fixture-only "$(realpath ytdlp-source)"
+      - name: Install native WebDriver
+        run: cargo install tauri-driver --locked
       - name: Build exact unsigned native Debian package
         working-directory: candidate
         run: |
@@ -51,10 +58,6 @@ jobs:
           test "${#packages[@]}" -eq 1
           sudo apt-get install -y "$(realpath "${packages[0]}")"
           test "$(dpkg-query -W -f='${Version}' ydl-gui)" = 1.2.0
-      - name: Real yt-dlp from the official pinned release source
-        run: |
-          git clone --depth=1 --branch 2026.12.12 https://github.com/yt-dlp/yt-dlp.git ytdlp-source
-          test "$(git -C ytdlp-source rev-parse HEAD)" = 86991dfea6bcfd83eb25c29579026f60460aed13
       - name: Native Tauri IPC, output, event and database smoke
         run: |
           xvfb-run -a dbus-run-session -- python3 harness/scripts/packaging/test-clip-124-native.py "$(command -v yt-dlp-gui)" "$(realpath ytdlp-source)"
