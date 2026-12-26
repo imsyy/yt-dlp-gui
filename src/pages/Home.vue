@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
+import { BATCH_LIMIT, extractUrls, useArchiveBatchStore } from "@/stores/archiveBatch";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { isValidUrl } from "@/utils/validate";
 import { useVideoStore } from "@/stores/video";
@@ -19,28 +21,9 @@ const settingStore = useSettingStore();
 const { createPreparingTask, markPreparationError, launchDownload } = useDownloadLauncher();
 
 const url = ref("");
-const batchInput = ref("");
-const batchParsing = ref(false);
+const archiveBatch = useArchiveBatchStore();
+const { batchInput, batchParsing, batchUrls } = storeToRefs(archiveBatch);
 const showQuickSettings = ref(false);
-const BATCH_LIMIT = 50;
-
-/**
- * 从多行或空格分隔的文本中提取并去重有效网址
- *
- * @param sourceText 输入的文本内容
- * @returns 提取到的有效 URL 字符串列表
- */
-const extractUrls = (sourceText: string): string[] =>
-  Array.from(
-    new Set(
-      sourceText
-        .split(/\s+/)
-        .map((item) => item.trim())
-        .filter(isValidUrl),
-    ),
-  );
-
-const batchUrls = computed(() => extractUrls(batchInput.value));
 const isBusy = computed(() => videoStore.fetching || batchParsing.value);
 
 const historyIndex = ref(-1);
@@ -216,19 +199,49 @@ const applyExternalImport = (routeQuery: Record<string, unknown>): void => {
   }
 };
 
-onMounted(() => {
-  if (route.query.url || route.query.urls) {
-    applyExternalImport(route.query);
+/** 归档仅传递会话 ID，待处理链接不进入路由参数 */
+const applyArchiveImport = (sessionId: unknown): void => {
+  if (sessionId === archiveBatch.sessionId) {
+    settingStore.homeMode = "batch";
+    if (!isBusy.value) archiveBatch.stageNext();
   }
+  router.replace({ name: "home", query: {} });
+};
+
+const stageArchiveBatch = (): void => {
+  if (!isBusy.value) archiveBatch.stageNext();
+};
+
+const discardArchiveBatch = (): void => {
+  const sessionId = archiveBatch.sessionId;
+  const remaining = archiveBatch.remaining;
+  window.$dialog.warning({
+    title: translate("home.archiveDiscardConfirm", { count: remaining }),
+    positiveText: translate("common.confirm"),
+    negativeText: translate("common.cancel"),
+    onPositiveClick: () => {
+      if (
+        archiveBatch.sessionId === sessionId &&
+        archiveBatch.remaining === remaining &&
+        !isBusy.value
+      ) {
+        archiveBatch.discard();
+      }
+    },
+  });
+};
+
+onMounted(() => {
+  if (route.query.archiveBatch) applyArchiveImport(route.query.archiveBatch);
+  else if (route.query.url || route.query.urls) applyExternalImport(route.query);
 });
 
 // 监听 query 变化（已在首页时收到新导入或深链接）
 watch(
-  () => [route.query.url, route.query.urls, route.query._t],
-  ([newUrl, newUrls]) => {
-    if (newUrl || newUrls) {
-      applyExternalImport(route.query);
-    }
+  () => [route.query.url, route.query.urls, route.query.archiveBatch, route.query._t],
+  ([newUrl, newUrls, archiveSession]) => {
+    if (archiveSession) applyArchiveImport(archiveSession);
+    else if (newUrl || newUrls) applyExternalImport(route.query);
   },
 );
 
@@ -272,6 +285,7 @@ const ensureQuickDownloadConfigured = (): boolean => {
  * @returns Promise<void>
  */
 const handleSearch = async (): Promise<void> => {
+  if (isBusy.value) return;
   const trimmedUrl = url.value.trim();
   if (!trimmedUrl) return;
   if (!isValidUrl(trimmedUrl)) {
@@ -295,8 +309,9 @@ const handleSearch = async (): Promise<void> => {
     }
     historyStore.add(trimmedUrl, fetchedData.videoInfo.title);
     const hasSubmitted = await handleParsedData(fetchedData, quick, preparingTaskId);
-    if (hasSubmitted && !quick) {
-      router.push({ name: "pending" });
+    if (hasSubmitted) {
+      archiveBatch.removeSubmitted([trimmedUrl]);
+      if (!quick) router.push({ name: "pending" });
     }
   } else if (preparingTaskId) {
     await markPreparationError(preparingTaskId);
@@ -309,6 +324,7 @@ const handleSearch = async (): Promise<void> => {
  * @returns Promise<void>
  */
 const handleBatchSearch = async (): Promise<void> => {
+  if (isBusy.value) return;
   const targetUrls = batchUrls.value;
   if (targetUrls.length === 0) {
     window.$message.warning(translate("home.batchEmpty"));
@@ -326,14 +342,13 @@ const handleBatchSearch = async (): Promise<void> => {
   const submittedUrls = new Set<string>();
   let incompleteCount = 0;
   const preparingTasks = new Map<string, string>();
-  if (quick) {
-    for (const targetUrl of targetUrls) {
-      preparingTasks.set(targetUrl, await createPreparingTask(targetUrl));
-    }
-  }
-  if (preparingTasks.size > 0) await router.push({ name: "downloads" });
-
   try {
+    if (quick) {
+      for (const targetUrl of targetUrls) {
+        preparingTasks.set(targetUrl, await createPreparingTask(targetUrl));
+      }
+    }
+    if (preparingTasks.size > 0) await router.push({ name: "downloads" });
     for (const targetUrl of targetUrls) {
       const fetchedData = await videoStore.fetchVideoInfo(targetUrl, {
         silent: true,
@@ -357,6 +372,7 @@ const handleBatchSearch = async (): Promise<void> => {
     batchParsing.value = false;
   }
 
+  archiveBatch.removeSubmitted(quick ? preparingTasks.keys() : submittedUrls);
   const succeededCount = submittedUrls.size;
   if (succeededCount > 0) {
     if (incompleteCount > 0) {
@@ -384,7 +400,13 @@ const handleBatchSearch = async (): Promise<void> => {
         (targetUrl) => !submittedUrls.has(targetUrl),
       );
       batchInput.value = remainingUrls.join("\n");
-      if (remainingUrls.length === 0) router.push({ name: "pending" });
+      if (
+        remainingUrls.length === 0 &&
+        router.currentRoute.value.name === "home" &&
+        settingStore.homeMode === "batch"
+      ) {
+        router.push({ name: "pending" });
+      }
     }
   } else {
     window.$message.error(translate("home.batchAllFailed"));
@@ -517,6 +539,34 @@ const handleBatchSearch = async (): Promise<void> => {
           </div>
         </Transition>
       </div>
+      <n-flex
+        v-if="settingStore.homeMode === 'batch' && archiveBatch.remaining > 0"
+        vertical
+        :size="6"
+        align="center"
+      >
+        <n-text depth="3">
+          {{ $t("home.archiveRemaining", { count: archiveBatch.remaining }) }}
+        </n-text>
+        <n-flex :size="8">
+          <n-button
+            size="small"
+            secondary
+            strong
+            :disabled="isBusy || archiveBatch.stageCount === 0"
+            @click="stageArchiveBatch"
+          >
+            {{
+              $t("home.archiveStageNext", {
+                count: archiveBatch.stageCount || Math.min(archiveBatch.remaining, BATCH_LIMIT),
+              })
+            }}
+          </n-button>
+          <n-button size="small" secondary :disabled="isBusy" @click="discardArchiveBatch">
+            {{ $t("common.clear") }}
+          </n-button>
+        </n-flex>
+      </n-flex>
       <n-flex :size="8" justify="center">
         <n-button size="small" strong secondary round @click="handlePaste">
           <template #icon>
