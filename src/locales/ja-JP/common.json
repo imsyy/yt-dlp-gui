@@ -74,6 +74,7 @@
     "err_invalid_cookie_header": "Cookie ファイルに Netscape ヘッダーがありません。Netscape 形式でエクスポートしてください",
     "err_empty_cookie_file": "Cookie ファイルに項目がありません",
     "err_download_failed": "ダウンロードに失敗しました",
+    "err_clip_no_video": "ダウンロードしたクリップに映像がありません",
     "err_download_error": "ダウンロードエラー",
     "err_create_file": "ファイルの作成に失敗しました",
     "err_write_error": "書き込みエラー",

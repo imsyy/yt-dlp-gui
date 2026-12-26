@@ -74,6 +74,7 @@
     "err_invalid_cookie_header": "Falta la cabecera Netscape en el archivo de cookies. Expórtalo en formato Netscape",
     "err_empty_cookie_file": "El archivo de cookies no contiene entradas",
     "err_download_failed": "La descarga falló",
+    "err_clip_no_video": "El fragmento descargado no contiene vídeo",
     "err_download_error": "Error en la descarga",
     "err_create_file": "No se pudo crear el archivo",
     "err_write_error": "Error de escritura",

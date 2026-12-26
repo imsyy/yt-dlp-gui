@@ -74,6 +74,7 @@
     "err_invalid_cookie_header": "쿠키 파일의 Netscape 헤더가 없습니다. Netscape 형식으로 내보내세요",
     "err_empty_cookie_file": "쿠키 파일에 항목이 없습니다",
     "err_download_failed": "다운로드에 실패했습니다",
+    "err_clip_no_video": "다운로드한 클립에 영상이 없습니다",
     "err_download_error": "다운로드 오류",
     "err_create_file": "파일 생성에 실패했습니다",
     "err_write_error": "쓰기 오류",

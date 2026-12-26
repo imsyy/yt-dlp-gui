@@ -75,6 +75,7 @@
     "err_invalid_cookie_header": "Çerez dosyasında Netscape başlığı eksik. Netscape biçiminde dışa aktarın",
     "err_empty_cookie_file": "Çerez dosyasında kayıt yok",
     "err_download_failed": "İndirme başarısız oldu",
+    "err_clip_no_video": "İndirilen kesitte video yok",
     "err_download_error": "İndirme hatası",
     "err_create_file": "Dosya oluşturulamadı",
     "err_write_error": "Yazma hatası",

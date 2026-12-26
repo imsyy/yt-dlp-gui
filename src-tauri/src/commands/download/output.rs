@@ -134,14 +134,17 @@ fn parse_destination(line: &str) -> Option<String> {
 }
 
 /// 从临时文件中读取 yt-dlp --print-to-file 写出的最终文件路径
-/// 返回最后一行（播放列表可能有多行）
-fn read_filepath_from_file(filepath_file: &str) -> Option<String> {
+/// 返回最后一行及是否只有一条记录（播放列表可能有多行）
+fn read_filepath_from_file(filepath_file: &str) -> Option<(String, bool)> {
     let content = std::fs::read_to_string(filepath_file).ok()?;
-    let last_line = content.trim().lines().last()?.trim().to_string();
-    if last_line.is_empty() {
+    let mut lines = content.trim().lines();
+    let first = lines.next()?.trim();
+    let last = lines.next_back().map(str::trim);
+    let path = last.unwrap_or(first);
+    if path.is_empty() {
         None
     } else {
-        Some(last_line)
+        Some((path.to_string(), last.is_none()))
     }
 }
 
@@ -244,6 +247,88 @@ mod line_reader_tests {
     }
 }
 
+/// 只查找首个真实视频包（V 排除封面图），不扫描完整媒体。
+async fn probe_missing_video(app: &AppHandle, output_file: &str) -> bool {
+    use std::{path::Path, process::Stdio, time::Duration};
+
+    let path = Path::new(output_file);
+    if !path.is_absolute() || !path.is_file() {
+        return false;
+    }
+    let Ok(ffprobe) = crate::utils::get_ffprobe_path(app) else {
+        return false;
+    };
+    let mut cmd = crate::platform::external_tool::command(ffprobe);
+    cmd.args([
+        "-v",
+        "error",
+        "-protocol_whitelist",
+        "file",
+        "-select_streams",
+        "V",
+        "-read_intervals",
+        "%+#1",
+        "-show_packets",
+        "-show_entries",
+        "packet=stream_index",
+        "-of",
+        "csv=p=0",
+        "-i",
+        output_file,
+    ])
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .kill_on_drop(true);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(crate::commands::CREATE_NO_WINDOW);
+
+    let Ok(Ok(output)) = tokio::time::timeout(Duration::from_secs(5), cmd.output()).await else {
+        return false;
+    };
+    confirms_missing_video(output.status.success(), &output.stdout, &output.stderr)
+}
+
+/// 仅在探测成功且无任何输出或诊断时确认缺少视频包。
+fn confirms_missing_video(success: bool, stdout: &[u8], stderr: &[u8]) -> bool {
+    success && stdout.is_empty() && stderr.is_empty()
+}
+
+#[cfg(test)]
+mod clip_probe_tests {
+    use super::{confirms_missing_video, read_filepath_from_file};
+
+    #[test]
+    fn only_single_final_path_is_confirmed() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let path = file.path().to_str().unwrap();
+        std::fs::write(path, "clip.mp4\n").unwrap();
+        assert_eq!(
+            read_filepath_from_file(path),
+            Some(("clip.mp4".into(), true))
+        );
+        std::fs::write(path, "first.mp4\nsecond.mp4\n").unwrap();
+        assert_eq!(
+            read_filepath_from_file(path),
+            Some(("second.mp4".into(), false))
+        );
+    }
+
+    #[test]
+    fn distinguishes_missing_video_from_inconclusive_probe() {
+        assert!(confirms_missing_video(true, b"", b""));
+        assert!(!confirms_missing_video(true, b"0\n", b""));
+        assert!(!confirms_missing_video(
+            true,
+            b"0,MPEGTS Stream ID,224\n",
+            b""
+        ));
+        assert!(!confirms_missing_video(false, b"", b""));
+        assert!(!confirms_missing_video(true, b"", b"probe failed"));
+        assert!(!confirms_missing_video(true, b"unexpected", b""));
+    }
+}
+
 /// 启动异步任务等待子进程完成并发送结果事件
 pub(super) fn spawn_completion_handler(
     app: AppHandle,
@@ -251,30 +336,46 @@ pub(super) fn spawn_completion_handler(
     processes: Arc<Mutex<HashMap<String, DownloadProcessInfo>>>,
     mut child: tokio::process::Child,
     output_readers: [tokio::task::JoinHandle<()>; 2],
+    verify_video_clip: bool,
 ) {
     tokio::spawn(async move {
         let status = child.wait().await;
+        if status.is_ok() {
+            if let Ok(mut map) = processes.lock() {
+                if let Some(info) = map.get_mut(&task_id) {
+                    info.pid = None;
+                }
+            }
+        }
         // The child can exit before buffered stderr/stdout has been consumed.
         // Drain both pipes before reading its final error or removing the task.
         drain_output_readers(output_readers, std::time::Duration::from_secs(5)).await;
 
+        let success = matches!(&status, Ok(s) if s.success());
+        let (output_file, confirmed_file) = resolve_output_file(&processes, &task_id);
         let was_cancelled = processes
             .lock()
             .ok()
             .and_then(|map| map.get(&task_id).map(|info| info.cancelled))
             .unwrap_or(false);
+        // 退出码为 0 的裁剪仍可能没有写出视频。只探测可信的单个最终文件，
+        // 无法探测时不把结果误判为损坏，也不改变普通下载、播放列表或自定义输出行为。
+        let missing_video = success
+            && verify_video_clip
+            && confirmed_file
+            && !was_cancelled
+            && probe_missing_video(&app, &output_file).await;
 
-        // 仅以 yt-dlp 退出码判定成功；不能用「日志里见过 Destination 行」做兜底，
-        // 因为 yt-dlp 在开始写字节前就会先打印目标路径，下载半路超时也会留下这一行。
-        let success = matches!(&status, Ok(s) if s.success());
+        // 重新检查取消状态，确认结果后移除记录，避免探测期间的取消被完成状态覆盖。
+        let info = processes
+            .lock()
+            .ok()
+            .and_then(|mut map| map.remove(&task_id));
+        if info.as_ref().is_some_and(|info| info.cancelled) {
+            return;
+        }
 
-        // 取消优先于一切结果。用户取消后进程可能恰好以退出码 0 正常结束，若此处不先
-        // 判断 was_cancelled，就会把已取消的任务覆盖成 completed，并弹出「下载完成」通知。
-        // cancel_download 已把状态落为 cancelled，这里只需清理临时文件、不再写任何状态。
-        if was_cancelled {
-            let _ = resolve_output_file(&processes, &task_id);
-        } else if success {
-            let (output_file, _) = resolve_output_file(&processes, &task_id);
+        if success && !missing_video {
             let file_size_bytes = if !output_file.is_empty() {
                 std::fs::metadata(&output_file)
                     .ok()
@@ -302,18 +403,18 @@ pub(super) fn spawn_completion_handler(
                 }),
             );
         } else {
-            // 失败时仍清理 --print-to-file 临时文件，避免遗留
-            let _ = resolve_output_file(&processes, &task_id);
-            let error_msg = processes
-                .lock()
-                .ok()
-                .and_then(|map| map.get(&task_id).and_then(|info| info.errors.summary()))
-                .unwrap_or_else(|| {
-                    status
-                        .as_ref()
-                        .map(|s| format!("err_exit_code:{}", s.code().unwrap_or(-1)))
-                        .unwrap_or_else(|e| e.to_string())
-                });
+            let error_msg = if missing_video {
+                "err_clip_no_video".to_string()
+            } else {
+                info.as_ref()
+                    .and_then(|info| info.errors.summary())
+                    .unwrap_or_else(|| {
+                        status
+                            .as_ref()
+                            .map(|s| format!("err_exit_code:{}", s.code().unwrap_or(-1)))
+                            .unwrap_or_else(|e| e.to_string())
+                    })
+            };
 
             // 真正直接由 Rust 后端写入 SQLite 错误状态与详情
             if let Some(db_state) = app.try_state::<crate::db::DatabaseState>() {
@@ -327,11 +428,6 @@ pub(super) fn spawn_completion_handler(
                     "error": error_msg,
                 }),
             );
-        }
-
-        // 清理进程记录
-        if let Ok(mut map) = processes.lock() {
-            map.remove(&task_id);
         }
     });
 }
@@ -431,7 +527,8 @@ mod drain_tests {
 }
 
 /// 解析最终输出文件路径
-/// 优先从 --print-to-file 临时文件读取（UTF-8 可靠），回退到 stdout 解析结果
+/// 优先从 --print-to-file 临时文件读取（UTF-8 可靠），回退到 stdout 解析结果。
+/// 第二项表示只有一个 after_move 记录，可用于确认最终文件。
 fn resolve_output_file(
     processes: &Arc<Mutex<HashMap<String, DownloadProcessInfo>>>,
     task_id: &str,
@@ -443,11 +540,13 @@ fn resolve_output_file(
             map.get(task_id)
                 .map(|info| {
                     let mut file = String::new();
+                    let mut confirmed = false;
 
                     // 优先从临时文件读取（避免 Windows stdout GBK 编码乱码问题）
                     if let Some(ref fp_file) = info.filepath_file {
-                        if let Some(path) = read_filepath_from_file(fp_file) {
+                        if let Some((path, single)) = read_filepath_from_file(fp_file) {
                             file = path;
+                            confirmed = single;
                         }
                         // 清理临时文件
                         let _ = std::fs::remove_file(fp_file);
@@ -465,8 +564,7 @@ fn resolve_output_file(
                         }
                     }
 
-                    let has = !info.output_files.is_empty() || !file.is_empty();
-                    (file, has)
+                    (file, confirmed)
                 })
                 .unwrap_or_default()
         })

@@ -74,6 +74,7 @@
     "err_invalid_cookie_header": "O cabeçalho Netscape está ausente no arquivo de cookies. Exporte-o no formato Netscape",
     "err_empty_cookie_file": "O arquivo de cookies não contém entradas",
     "err_download_failed": "Falha no download",
+    "err_clip_no_video": "O trecho baixado não contém vídeo",
     "err_download_error": "Erro no download",
     "err_create_file": "Falha ao criar arquivo",
     "err_write_error": "Erro de gravação",

@@ -75,6 +75,7 @@
     "err_invalid_cookie_header": "Cookie 文件缺少 Netscape 文件头，请以 Netscape 格式导出",
     "err_empty_cookie_file": "Cookie 文件中没有任何记录",
     "err_download_failed": "下载失败",
+    "err_clip_no_video": "下载的片段不包含视频画面",
     "err_download_error": "下载出错",
     "err_create_file": "创建文件失败",
     "err_write_error": "写入失败",

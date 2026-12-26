@@ -75,6 +75,7 @@
     "err_invalid_cookie_header": "Manca l'intestazione Netscape nel file dei cookie. Esportalo in formato Netscape",
     "err_empty_cookie_file": "Il file dei cookie non contiene voci",
     "err_download_failed": "Download non riuscito",
+    "err_clip_no_video": "Il segmento scaricato non contiene video",
     "err_download_error": "Errore di download",
     "err_create_file": "Impossibile creare il file",
     "err_write_error": "Errore di scrittura",

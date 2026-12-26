@@ -74,6 +74,7 @@
     "err_invalid_cookie_header": "Hiányzik a Netscape-fejléc a sütifájlból. Exportálja Netscape-formátumban",
     "err_empty_cookie_file": "A sütifájl nem tartalmaz bejegyzéseket",
     "err_download_failed": "A letöltés meghiúsult",
+    "err_clip_no_video": "A letöltött részlet nem tartalmaz videót",
     "err_download_error": "Letöltési hiba",
     "err_create_file": "A fájl létrehozása meghiúsult",
     "err_write_error": "Íráshiba",

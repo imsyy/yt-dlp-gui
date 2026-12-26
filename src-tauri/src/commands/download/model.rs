@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 /// 下载进程信息（运行时状态）
 pub struct DownloadProcessInfo {
-    /// 进程 PID
-    pub pid: u32,
+    /// 进程 PID（子进程退出后清空，避免后续验证期间取消误杀已复用的 PID）
+    pub pid: Option<u32>,
     /// 是否已被用户取消
     pub cancelled: bool,
     /// 从 stdout 解析到的输出文件路径（作为备选）
