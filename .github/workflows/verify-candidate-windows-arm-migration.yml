@@ -44,12 +44,23 @@ jobs:
           if ($manifest.sourceSha -ne $env:EXPECTED_CANDIDATE_SHA -or $manifest.installer -ne 'YDL GUI_1.2.0_arm64-setup.exe' -or $manifest.sha256 -ne $expectedInstaller) { throw 'Candidate manifest identity mismatch' }
           if ((Get-FileHash -LiteralPath (Join-Path 'candidate-package' $manifest.installer) -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedInstaller) { throw 'Candidate installer hash mismatch' }
           Write-Output "Verified original successful build 160483864781, artifact $artifactId, exact candidate $env:EXPECTED_CANDIDATE_SHA"
+          $coreRun = 51911974780
+          $coreArtifact = 17898515761
+          $coreHead = 'bd15470e844e486eeedf99e504d0da7f0d939288'
+          $coreHash = '3395dcfa63ab7bac5d226237749a20500d680819b42ceefef57aef04de1a0205'
+          $core = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$repo/actions/artifacts/$coreArtifact"
+          if ($core.id -ne $coreArtifact -or $core.name -ne 'windows-arm64-managed-migration-candidate-report' -or $core.expired -or $core.digest -ne "sha256:$coreHash" -or $core.workflow_run.id -ne $coreRun -or $core.workflow_run.head_sha -ne $coreHead) { throw 'Prior core report provenance mismatch' }
+          $coreZip = Join-Path $env:RUNNER_TEMP 'prior-arm64-core-report.zip'
+          curl.exe --fail --location --silent --show-error --max-time 60 --retry 2 -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$repo/actions/artifacts/$coreArtifact/zip" -o $coreZip
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $coreZip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $coreHash) { throw 'Prior core report ZIP hash mismatch' }
+          Expand-Archive -LiteralPath $coreZip -DestinationPath 'prior-core-report'
+          Write-Output "Verified prior six-case report artifact $coreArtifact from $coreHead; only source-isolation cases are retried"
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
           architecture: arm64
       - run: python -m pip install websocket-client==1.8.0 pywinauto==0.6.8 pywin32==312
-      - name: Real candidate Settings architecture confirmation, cancel, update and source isolation
+      - name: 'Exact candidate: verify previous six cases and real system/custom source isolation'
         env:
           PYTHONUTF8: '1'
         run: python scripts/packaging/test-candidate-windows-arm-migration-ci.py
