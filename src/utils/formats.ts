@@ -21,26 +21,35 @@ export const getCodecKey = (codec?: string | null): string => {
   return normalized.split(".")[0] || "unknown";
 };
 
-/** 先选择不超过指定高度的最高画质，再应用编码偏好。 */
-export const selectVideoFormatBelowHeight = (
+/** 画质按短边计算；仅有高度时保守使用高度，未知高度不自动选择。 */
+export const getVideoQualityResolution = (
+  height?: number | null,
+  width?: number | null,
+): number | null => {
+  if (height == null || !Number.isFinite(height) || height <= 0) return null;
+  return width != null && Number.isFinite(width) && width > 0 ? Math.min(height, width) : height;
+};
+
+/** 先选择不超过画质上限的最高分辨率，再应用编码偏好。 */
+export const selectVideoFormatWithinQuality = (
   formats: VideoFormat[],
   maxHeight: number,
   preferredCodec: string,
 ): string => {
   let best: VideoFormat | undefined;
-  let bestHeight = 0;
+  let bestResolution = 0;
   for (const format of formats) {
-    const { height } = format;
-    if (height == null || !(height > 0 && height <= maxHeight)) continue;
+    const resolution = getVideoQualityResolution(format.height, format.width);
+    if (resolution == null || !(resolution <= maxHeight)) continue;
     if (
       !best ||
-      height > bestHeight ||
-      (height === bestHeight &&
+      resolution > bestResolution ||
+      (resolution === bestResolution &&
         getCodecKey(format.vcodec) === preferredCodec &&
         getCodecKey(best.vcodec) !== preferredCodec)
     ) {
       best = format;
-      bestHeight = height;
+      bestResolution = resolution;
     }
   }
   return best?.format_id ?? "";
