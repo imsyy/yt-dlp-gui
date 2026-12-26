@@ -2,6 +2,7 @@
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useI18n } from "vue-i18n";
+import { useArchiveBatchStore } from "@/stores/archiveBatch";
 import { useChannelArchive } from "@/composables/useChannelArchive";
 import { showErrorDialog } from "@/utils/format";
 import { goToolList } from "@/utils/toolbox";
@@ -9,6 +10,7 @@ import type { ChannelRecord, ChannelVideoRecord } from "@/types";
 
 const { t } = useI18n();
 const router = useRouter();
+const archiveBatch = useArchiveBatchStore();
 
 const goBack = () => goToolList(router);
 
@@ -98,13 +100,10 @@ const sendToDownload = (video: ChannelVideoRecord) => {
 
 /** 批量发送选中视频到主页下载 */
 const sendBatchToDownload = (selected: ChannelVideoRecord[]) => {
+  const sessionId = archiveBatch.enqueue(selected.map((video) => video.url));
   void router.push({
     name: "home",
-    query: {
-      urls: JSON.stringify(selected.map((video) => video.url)),
-      mode: "batch",
-      _t: String(Date.now()),
-    },
+    query: { archiveBatch: sessionId, _t: String(Date.now()) },
   });
 };
 
