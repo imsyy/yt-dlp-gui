@@ -154,6 +154,7 @@ test("local and CLI installations cannot trigger download or update operations",
   await manager.state.handleUpdate(tool);
   manager.status.toolUpdates["yt-dlp"] = {
     updateAvailable: true,
+    nativeArchitectureUpgrade: false,
     currentVersion: "old",
     latestVersion: "new",
   };
