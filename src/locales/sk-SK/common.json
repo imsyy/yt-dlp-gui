@@ -75,6 +75,7 @@
     "err_invalid_cookie_header": "V súbore cookie chýba hlavička Netscape. Exportujte ho vo formáte Netscape",
     "err_empty_cookie_file": "Súbor cookie neobsahuje žiadne záznamy",
     "err_download_failed": "Sťahovanie sa nepodarilo",
+    "err_clip_no_video": "Stiahnutý úryvok neobsahuje video",
     "err_download_error": "Chyba pri sťahovaní",
     "err_create_file": "Vytvorenie súboru sa nepodarilo",
     "err_write_error": "Chyba zápisu",

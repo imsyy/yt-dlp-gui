@@ -48,6 +48,82 @@ fn explicitly_extracts_audio(params: &DownloadParams) -> bool {
     params.extract_audio || is_m4a_recode(params)
 }
 
+/// 仅验证明确请求单个视频的结构化时间裁剪；自定义参数可能改变最终输出类型。
+pub(super) fn should_verify_video_clip(params: &DownloadParams) -> bool {
+    (params.start_time.is_some_and(|time| time > 0.0) || params.end_time.is_some())
+        && params.no_playlist
+        && matches!(params.download_mode.as_str(), "default" | "video")
+        && !params.no_merge
+        && !explicitly_extracts_audio(params)
+        && params
+            .recode_format
+            .as_deref()
+            .is_none_or(|format| matches!(format, "" | "mp4" | "mkv" | "webm"))
+        && params
+            .remux_format
+            .as_deref()
+            .is_none_or(|format| matches!(format, "" | "auto" | "mp4" | "mkv" | "webm" | "mov"))
+        && params
+            .video_format
+            .as_deref()
+            .is_some_and(|id| !id.is_empty())
+        && params
+            .custom_args
+            .as_deref()
+            .is_none_or(|arg| arg.trim().is_empty())
+        && params
+            .ffmpeg_args
+            .as_deref()
+            .is_none_or(|arg| arg.trim().is_empty())
+}
+
+#[cfg(test)]
+mod video_clip_tests {
+    use super::{should_verify_video_clip, DownloadParams};
+
+    #[test]
+    fn only_explicit_single_video_sections_require_verification() {
+        let mut params = DownloadParams {
+            download_mode: "default".into(),
+            video_format: Some("614".into()),
+            audio_format: Some("140".into()),
+            no_playlist: true,
+            start_time: Some(10790.0),
+            end_time: Some(10890.0),
+            ..Default::default()
+        };
+        assert!(should_verify_video_clip(&params));
+        params.download_mode = "video".into();
+        assert!(should_verify_video_clip(&params));
+        params.download_mode = "audio".into();
+        assert!(!should_verify_video_clip(&params));
+        params.download_mode = "default".into();
+        params.no_playlist = false;
+        assert!(!should_verify_video_clip(&params));
+        params.no_playlist = true;
+        params.no_merge = true;
+        assert!(!should_verify_video_clip(&params));
+        params.no_merge = false;
+        for format in ["m4a", "mp3", "flac"] {
+            params.recode_format = Some(format.into());
+            assert!(!should_verify_video_clip(&params));
+        }
+        params.recode_format = None;
+        params.extract_audio = true;
+        assert!(!should_verify_video_clip(&params));
+        params.extract_audio = false;
+        params.custom_args = Some("-x".into());
+        assert!(!should_verify_video_clip(&params));
+        params.custom_args = None;
+        params.ffmpeg_args = Some("-vn".into());
+        assert!(!should_verify_video_clip(&params));
+        params.ffmpeg_args = None;
+        params.start_time = Some(0.0);
+        params.end_time = None;
+        assert!(!should_verify_video_clip(&params));
+    }
+}
+
 fn requires_audio_extraction(params: &DownloadParams) -> bool {
     explicitly_extracts_audio(params)
         || (params.download_mode == "audio"

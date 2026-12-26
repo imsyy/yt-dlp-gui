@@ -74,6 +74,7 @@
     "err_invalid_cookie_header": "Tệp cookie thiếu tiêu đề Netscape. Hãy xuất tệp ở định dạng Netscape",
     "err_empty_cookie_file": "Tệp cookie không có mục nào",
     "err_download_failed": "Tải xuống thất bại",
+    "err_clip_no_video": "Đoạn đã tải xuống không chứa hình ảnh video",
     "err_download_error": "Lỗi tải xuống",
     "err_create_file": "Tạo tệp thất bại",
     "err_write_error": "Lỗi ghi",

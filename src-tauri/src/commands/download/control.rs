@@ -21,7 +21,9 @@ pub async fn cancel_download(
         (info.pid, info.output_files.clone())
     };
 
-    process::kill_process(pid)?;
+    if let Some(pid) = pid {
+        process::kill_process(pid)?;
+    }
 
     // 真正直接由 Rust 后端写入 SQLite 取消状态，无需前端调度
     let _ = mark_task_cancelled(&db_state, &id);

@@ -74,6 +74,7 @@
     "err_invalid_cookie_header": "رأس ملف الكوكيز بصيغة Netscape مفقود. يرجى تصدير الملف بصيغة Netscape",
     "err_empty_cookie_file": "ملف الكوكيز لا يحتوي على أي سجلات",
     "err_download_failed": "فشل التنزيل",
+    "err_clip_no_video": "المقطع الذي تم تنزيله لا يحتوي على فيديو",
     "err_download_error": "خطأ في التنزيل",
     "err_create_file": "فشل إنشاء الملف",
     "err_write_error": "خطأ في الكتابة",

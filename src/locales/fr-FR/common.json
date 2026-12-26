@@ -74,6 +74,7 @@
     "err_invalid_cookie_header": "L’en-tête Netscape est absent du fichier de cookies. Exportez-le au format Netscape",
     "err_empty_cookie_file": "Le fichier de cookies ne contient aucune entrée",
     "err_download_failed": "Échec du téléchargement",
+    "err_clip_no_video": "L’extrait téléchargé ne contient pas de vidéo",
     "err_download_error": "Erreur de téléchargement",
     "err_create_file": "Échec de la création du fichier",
     "err_write_error": "Erreur d'écriture",

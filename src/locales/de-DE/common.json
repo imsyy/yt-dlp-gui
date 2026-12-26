@@ -74,6 +74,7 @@
     "err_invalid_cookie_header": "Der Netscape-Header fehlt in der Cookie-Datei. Bitte im Netscape-Format exportieren",
     "err_empty_cookie_file": "Die Cookie-Datei enthält keine Einträge",
     "err_download_failed": "Download fehlgeschlagen",
+    "err_clip_no_video": "Der heruntergeladene Ausschnitt enthält kein Video",
     "err_download_error": "Download-Fehler",
     "err_create_file": "Datei konnte nicht erstellt werden",
     "err_write_error": "Schreibfehler",

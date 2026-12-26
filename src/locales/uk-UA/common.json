@@ -74,6 +74,7 @@
     "err_invalid_cookie_header": "У файлі cookies відсутній заголовок Netscape. Експортуйте файл у форматі Netscape",
     "err_empty_cookie_file": "Файл cookies не містить записів",
     "err_download_failed": "Завантаження не вдалося",
+    "err_clip_no_video": "Завантажений фрагмент не містить відео",
     "err_download_error": "Помилка завантаження",
     "err_create_file": "Не вдалося створити файл",
     "err_write_error": "Помилка запису",
