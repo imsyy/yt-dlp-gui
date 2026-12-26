@@ -1,0 +1,30 @@
+name: Verify Windows ARM64 managed yt-dlp migration (v1.2.0 baseline)
+on:
+  push:
+    branches: [test/v120-windows-arm-migration-89]
+permissions:
+  contents: read
+jobs:
+  native-windows-arm64:
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          architecture: arm64
+      - run: python -m pip install websocket-client==1.8.0 pywinauto==0.6.8 pywin32==312
+      - name: Exact public ARM64 app, actual settings and managed tool replacement
+        env:
+          PYTHONUTF8: '1'
+        run: python scripts/packaging/test-v120-windows-arm-migration-ci.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-arm64-managed-migration-report
+          path: verification/windows-arm64-managed-migration.json
+          if-no-files-found: warn
+          retention-days: 7
