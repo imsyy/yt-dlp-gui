@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { normalizeAudioFormat, normalizeVideoFormat } from "@/utils/normalizer";
-import { getCodecKey, getCodecLabel } from "@/utils/formats";
+import { getCodecKey, getCodecLabel, selectVideoFormatBelowHeight } from "@/utils/formats";
 import { useSettingStore } from "@/stores/setting";
 import { useI18n } from "vue-i18n";
 import type { VideoFormat, VideoInfo } from "@/types";
@@ -14,6 +14,7 @@ const props = defineProps<{
   videoInfo: VideoInfo;
   extractAudio?: boolean;
   isPlaylist?: boolean;
+  standardMaxHeight?: number;
 }>();
 
 const downloadMode = defineModel<"default" | "video" | "audio">("downloadMode", {
@@ -136,7 +137,11 @@ const handleVideoCodecChange = (value: string) => {
   const currentIsVisible = filteredVideoFormats.value.some(
     (format) => format.format_id === selectedVideoFormat.value,
   );
-  if (!currentIsVisible) selectedVideoFormat.value = filteredVideoFormats.value[0]?.format_id || "";
+  if (!currentIsVisible) {
+    selectedVideoFormat.value = props.standardMaxHeight
+      ? selectVideoFormatBelowHeight(filteredVideoFormats.value, props.standardMaxHeight, value)
+      : filteredVideoFormats.value[0]?.format_id || "";
+  }
 };
 
 const handleAudioCodecChange = (value: string) => {
@@ -167,7 +172,8 @@ watch(
     );
     selectedVideoCodec.value =
       videoCodecOptions.value.some((option) => option.value === preferred) &&
-      (!selected || getCodecKey(selected.vcodec) === preferred)
+      ((!selected && !props.standardMaxHeight) ||
+        (selected && getCodecKey(selected.vcodec) === preferred))
         ? preferred
         : "all";
   },

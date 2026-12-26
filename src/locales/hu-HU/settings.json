@@ -54,6 +54,7 @@
     "language": "Nyelv",
     "langAuto": "Automatikus",
     "downloadOptions": "Letöltési lehetőségek",
+    "standardMaxQualityHint": "Normál módban az új, önálló videókhoz automatikusan a listában elérhető, e határt meg nem haladó legnagyobb felbontást választja. Kézzel is választhat formátumot.",
     "proxy": "Proxi",
     "proxyPlaceholder": "pl.: http://127.0.0.1:7890",
     "proxyDesc": "A letöltések proxykiszolgálón keresztül történjenek. A cím és a port kötelező.",

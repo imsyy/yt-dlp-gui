@@ -1,4 +1,9 @@
-import type { VideoFormat } from "@/types";
+import type { PendingItem, VideoFormat } from "@/types";
+
+export const VIDEO_QUALITY_OPTIONS = [2160, 1440, 1080, 720, 480, 360].map((height) => ({
+  label: `${height}p`,
+  value: height,
+}));
 
 export const getCodecKey = (codec?: string | null): string => {
   const normalized = codec?.toLowerCase() || "unknown";
@@ -15,6 +20,44 @@ export const getCodecKey = (codec?: string | null): string => {
   if (/^(ac-3|ac3)/.test(normalized)) return "ac3";
   return normalized.split(".")[0] || "unknown";
 };
+
+/** 先选择不超过指定高度的最高画质，再应用编码偏好。 */
+export const selectVideoFormatBelowHeight = (
+  formats: VideoFormat[],
+  maxHeight: number,
+  preferredCodec: string,
+): string => {
+  let best: VideoFormat | undefined;
+  let bestHeight = 0;
+  for (const format of formats) {
+    const { height } = format;
+    if (height == null || !(height > 0 && height <= maxHeight)) continue;
+    if (
+      !best ||
+      height > bestHeight ||
+      (height === bestHeight &&
+        getCodecKey(format.vcodec) === preferredCodec &&
+        getCodecKey(best.vcodec) !== preferredCodec)
+    ) {
+      best = format;
+      bestHeight = height;
+    }
+  }
+  return best?.format_id ?? "";
+};
+
+/** 无匹配画质时不能回退到不受限制的自动下载；手动选择及纯音频下载仍然可用。 */
+export const hasMissingStandardVideoSelection = (item: PendingItem): boolean =>
+  Boolean(
+    item.standardVideoQuality &&
+    !item.isPlaylist &&
+    item.downloadMode !== "audio" &&
+    !item.extractAudio &&
+    item.recodeFormat !== "m4a" &&
+    (item.downloadMode === "video" || item.videoFormats.length || !item.audioFormats.length) &&
+    (!item.selectedVideoFormat ||
+      !item.videoFormats.some((format) => format.format_id === item.selectedVideoFormat)),
+  );
 
 const CODEC_LABELS: Record<string, string> = {
   h264: "H.264",

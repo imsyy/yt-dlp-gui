@@ -128,6 +128,8 @@ export const useSettingStore = defineStore(
     };
 
     const defaultDownloadMode = ref<"default" | "video" | "audio">("default");
+    /** 标准下载新视频的默认画质上限，0 表示保留原有选择行为。 */
+    const standardMaxHeight = ref(0);
     /** 上次主动选择的编码筛选，仅用于初始化新解析任务。 */
     const preferredVideoCodec = ref("all");
     const preferredAudioCodec = ref("all");
@@ -246,6 +248,7 @@ export const useSettingStore = defineStore(
       removeProcessingPreset,
       getProcessingArgs,
       defaultDownloadMode,
+      standardMaxHeight,
       preferredVideoCodec,
       preferredAudioCodec,
       defaultEmbedSubs,

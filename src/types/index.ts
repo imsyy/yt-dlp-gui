@@ -246,6 +246,12 @@ export interface PendingItem extends FetchedVideoData {
   id: string;
   createdAt: number;
   selectedPlaylistItems: number[];
+  /** 单视频标准下载的画质偏好快照，仅用于待下载项。 */
+  standardVideoQuality?: {
+    maxHeight: number;
+    preferredCodec: string;
+    manualSelection: boolean;
+  };
   downloadMode: "default" | "video" | "audio";
   selectedVideoFormat: string;
   selectedAudioFormat: string;

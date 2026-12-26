@@ -81,6 +81,7 @@
     "automaticPlaylistAudio": "为每条视频自动选择",
     "playlistAudioIdHint": "手动选择的音频编号来自首个已解析的条目，在其他条目里可能对应不同语言。清空选择可按条目自动选轨。",
     "defaultQuality": "默认画质",
+    "standardQualityNoMatch": "未选中 {height}p 及以下的视频格式，请手动选择格式，或修改默认设置后重新解析。",
     "unknownVideo": "未知视频",
     "unknownResolution": "未知清晰度",
     "audioRole": {

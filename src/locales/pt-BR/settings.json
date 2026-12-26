@@ -48,6 +48,7 @@
     "language": "Idioma",
     "langAuto": "Sistema",
     "downloadOptions": "Opções de download",
+    "standardMaxQualityHint": "Seleciona automaticamente a maior resolução listada até este limite para novos vídeos individuais no modo padrão. Ainda é possível escolher um formato manualmente.",
     "proxy": "Proxy",
     "proxyPlaceholder": "ex.: http://127.0.0.1:7890",
     "proxyDesc": "Encaminhar downloads por um servidor proxy. Endereço e porta são obrigatórios.",

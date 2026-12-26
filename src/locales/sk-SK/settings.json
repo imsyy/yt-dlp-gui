@@ -57,6 +57,7 @@
     "language": "Jazyk",
     "langAuto": "Systém",
     "downloadOptions": "Možnosti stiahnutia",
+    "standardMaxQualityHint": "V štandardnom režime automaticky vyberie najvyššie rozlíšenie zo zoznamu, ktoré neprekračuje tento limit, pre nové samostatné videá. Formát môžete vybrať aj ručne.",
     "proxy": "Proxy",
     "proxyPlaceholder": "e.g. http://127.0.0.1:7890",
     "proxyDesc": "Presmerujte požiadavky na stiahnutie cez proxy server. Adresa a port sú povinné.",

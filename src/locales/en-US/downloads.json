@@ -81,6 +81,7 @@
     "automaticPlaylistAudio": "Automatic for each entry",
     "playlistAudioIdHint": "A manually selected audio ID comes from the first analyzed entry and may not match the same language in other entries. Clear the selection for per-entry automatic audio.",
     "defaultQuality": "Default Quality",
+    "standardQualityNoMatch": "No video format at or below {height}p is selected. Choose a format manually or change the default and parse again.",
     "unknownVideo": "Unknown Video",
     "unknownResolution": "Unknown resolution",
     "audioRole": {
