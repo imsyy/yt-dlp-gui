@@ -1,0 +1,65 @@
+name: Verify timed clip completion on Linux
+on:
+  push:
+    branches: [test/clip-124-native]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      CANDIDATE_SHA: 7a449626072f5a199b9c21d9c45098769002446e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7a449626072f5a199b9c21d9c45098769002446e
+          path: candidate
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - name: Install native Linux build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth ffmpeg dbus-x11
+          cargo install tauri-driver --locked
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+          package_json_file: candidate/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: candidate/pnpm-lock.yaml
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build exact unsigned native Debian package
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          pnpm install --frozen-lockfile
+          pnpm tauri:build --target x86_64-unknown-linux-gnu --bundles deb --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          shopt -s nullglob
+          packages=(src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb)
+          test "${#packages[@]}" -eq 1
+          sudo apt-get install -y "$(realpath "${packages[0]}")"
+          test "$(dpkg-query -W -f='${Version}' ydl-gui)" = 1.2.0
+      - name: Real yt-dlp from the official pinned release source
+        run: |
+          git clone --depth=1 --branch 2026.12.12 https://github.com/yt-dlp/yt-dlp.git ytdlp-source
+          test "$(git -C ytdlp-source rev-parse HEAD)" = 86991dfea6bcfd83eb25c29579026f60460aed13
+      - name: Native Tauri IPC, output, event and database smoke
+        run: |
+          xvfb-run -a dbus-run-session -- python3 harness/scripts/packaging/test-clip-124-native.py "$(command -v yt-dlp-gui)" "$(realpath ytdlp-source)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clip-124-native-report
+          path: clip-124-native-report.json
+          if-no-files-found: error
