@@ -15,6 +15,8 @@ import time
 import urllib.request
 
 import websocket
+import win32clipboard
+import win32con
 from pywinauto import Desktop
 
 REPO = "imsyy/yt-dlp-gui"
@@ -28,7 +30,11 @@ DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 DESKTOP = Desktop(backend="uia")
 REPORT_PATH = Path("verification/windows-arm64-managed-migration-candidate.json")
 report = {"appVersion": APP_VERSION, "baselineTagSha": APP_TAG_SHA,
-          "candidateSourceSha": CANDIDATE_SOURCE_SHA, "scenarios": [], "complete": False}
+          "candidateSourceSha": CANDIDATE_SOURCE_SHA, "scenarios": [], "complete": False,
+          "reusedCandidateArtifact": {
+              "runId": 51907180846, "artifactId": 17895454213,
+              "zipSha256": "2edb431168950a579f5b3ac21b5be94074739846c84bfba57ebf079c2fbd11fc"
+          }}
 
 
 def checkpoint():
@@ -95,6 +101,24 @@ def version(path):
     text = subprocess.check_output([str(path), "--version"], text=True, timeout=25).strip()
     assert re.fullmatch(r"\d+(?:\.\d+)+", text), text
     return text
+
+
+def clipboard_text():
+    win32clipboard.OpenClipboard()
+    try:
+        return win32clipboard.GetClipboardData(win32con.CF_UNICODETEXT)
+    finally:
+        win32clipboard.CloseClipboard()
+
+
+def sentinel_clipboard():
+    win32clipboard.OpenClipboard()
+    try:
+        win32clipboard.EmptyClipboard()
+        win32clipboard.SetClipboardText("ydl-arm-source-probe", win32con.CF_UNICODETEXT)
+    finally:
+        win32clipboard.CloseClipboard()
+    return True
 
 
 class CDP:
@@ -283,6 +307,21 @@ class Surface:
         wait(lambda:self.text(expected), "UI tool version")
         return None
 
+    def source_control(self, label):
+        headings = [x.rectangle().mid_point().y for x in self.win.descendants()
+                    if (x.element_info.name or "").strip()=="yt-dlp" and self.visible(x)]
+        if not headings:
+            return None
+        y=min(headings)
+        return next((x for x in self.win.descendants()
+                     if (x.element_info.name or "").strip()==label and self.visible(x)
+                     and abs(x.rectangle().mid_point().y-y)<40),None)
+
+    @staticmethod
+    def control_key(control):
+        rect=control.rectangle()
+        return (control.element_info.control_type,rect.left,rect.top,rect.right,rect.bottom)
+
     def choose_source(self, old, new):
         if self.cdp:
             ok = self.cdp.js("""
@@ -294,12 +333,54 @@ class Surface:
               const x=[...document.querySelectorAll('.n-base-select-option')]
                 .find(e=>e.innerText.trim()===arguments[0]);if(!x)return false;x.click();return true;
             """, [new]), "select source "+new)
+            wait(lambda:self.cdp.js("""
+              return document.querySelector('.tool-row-content .source-select')?.innerText.includes(arguments[0]);
+            """,[new]),"selected yt-dlp source "+new)
         else:
-            control = wait(lambda:self.find(old), "source "+old)
+            control=wait(lambda:self.source_control(old),"yt-dlp source "+old)
+            anchor=control.rectangle().mid_point()
+            # Other cards can already contain the same source label. Only an option
+            # newly revealed by clicking the yt-dlp row's selector is eligible.
+            preexisting={self.control_key(x) for x in self.win.descendants()
+                         if (x.element_info.name or "").strip()==new and self.visible(x)}
             control.click_input()
-            option = wait(lambda:self.find(new), "source option "+new)
-            option.click_input()
+            def option():
+                candidates=[x for x in self.win.descendants()
+                            if (x.element_info.name or "").strip()==new and self.visible(x)
+                            and self.control_key(x) not in preexisting
+                            and abs(x.rectangle().mid_point().x-anchor.x)<200
+                            and abs(x.rectangle().mid_point().y-anchor.y)<260]
+                return next((x for x in candidates if x.element_info.control_type in ("ListItem","DataItem","MenuItem")),
+                            candidates[0] if candidates else None)
+            selected=wait(option,"newly opened yt-dlp select option "+new)
+            selected.click_input()
+            wait(lambda:self.source_control(new),"actual yt-dlp row source switched to "+new,30)
+        print("Actual yt-dlp row source selected:",new,flush=True)
         time.sleep(2)
+
+    def verify_tool_path(self, expected):
+        if self.cdp:
+            actual=self.cdp.invoke("get_ytdlp_status")["path"]
+        else:
+            # The UI's n-ellipsis may expose only a truncated path in UIA. Use the
+            # adjacent actual Copy button, which copies statuses[tool.key].path.
+            labels=[x for x in self.win.descendants()
+                    if (x.element_info.name or "").strip()=="Path" and self.visible(x)]
+            assert labels,"No visible Path label in tool manager"
+            path_label=min(labels,key=lambda x:x.rectangle().top)
+            y=path_label.rectangle().mid_point().y
+            def path_copy():
+                return next((x for x in self.win.descendants(control_type="Button")
+                             if (x.element_info.name or "").strip()=="Copy" and x.is_enabled()
+                             and self.visible(x) and abs(x.rectangle().mid_point().y-y)<16),None)
+            control=wait(path_copy,"yt-dlp actual Path Copy button",20)
+            wait(sentinel_clipboard,"clipboard sentinel",10)
+            control.click_input()
+            actual=wait(lambda:(value:=clipboard_text()) and value!="ydl-arm-source-probe" and value,
+                        "actual copied yt-dlp path",15)
+        assert Path(actual).resolve()==expected.resolve(),f"Unexpected actual tool path: {actual!r}"
+        print("Actual yt-dlp path verified:",expected.name,flush=True)
+        return actual
 
 
 @contextlib.contextmanager
@@ -366,7 +447,7 @@ def main():
     assert integrity["sourceSha"] == CANDIDATE_SOURCE_SHA
     nsis = package / integrity["installer"]
     assert nsis.parent == package and nsis.name.endswith("arm64-setup.exe")
-    assert sha256(nsis) == integrity["sha256"]
+    assert sha256(nsis) == integrity["sha256"] == "11cd2c731b9f449271c91b9c800235f81fcebeb5ef23e85b314de4f65e52fc69"
     report["unsignedCandidateInstallerSha256"] = integrity["sha256"]
     tag = api(f"repos/{REPO}/git/ref/tags/v{APP_VERSION}")["object"]
     if tag["type"] == "tag":
@@ -466,27 +547,38 @@ def main():
             check_latest(s, managed, hashes["newerX64"])
             assert machine(managed)==PE_AMD64 and version(managed)==nightly["tag_name"]
             record("newer-managed-x64-no-downgrade", unchanged=True, version=nightly["tag_name"])
-            shutil.copy2(arm, managed)
+            # Distinct versions are vital: otherwise selecting the wrong source
+            # could appear successful. Keep managed older, external current x64.
+            shutil.copy2(previous, managed)
             s.refresh()
-            s.status(current, "managed")
+            s.status(older["tag_name"], "managed")
+            s.verify_tool_path(managed)
             s.choose_source("Built-in", "System PATH")
-            state=s.status(current, "system")
-            if state is not None:
-                assert Path(state["path"])==external
-            else:
-                wait(lambda:s.matching_text(str(external)), "visible system fixture path", 30)
+            s.status(current, "system")
+            s.verify_tool_path(external)
             check_latest(s, external, hashes["x64"])
-            assert sha256(managed)==hashes["arm64"]
+            assert sha256(managed)==hashes["olderX64"] and machine(external)==PE_AMD64
             record("system-same-version", alreadyLatest=True, externalUnchanged=True,
-                   managedUnchanged=True)
+                   managedUnchanged=True, actualPathVerified=True,
+                   distinctManagedVersion=older["tag_name"])
             s.choose_source("System PATH", "Built-in")
+            s.status(older["tag_name"],"managed")
+            s.verify_tool_path(managed)
         with session(app, env, ("--yt-dlp-path", str(custom))) as s:
             state=s.status(current, "custom")
             if state is not None:
-                assert not state["canUpdate"] and Path(state["path"])==custom
+                assert not state["canUpdate"]
+            s.verify_tool_path(custom)
             wait(lambda:s.text("CLI path"), "custom source has no managed update button")
-            assert sha256(custom)==hashes["x64"] and sha256(managed)==hashes["arm64"]
-            record("custom-cli", managedUpdateDisabled=True, customUnchanged=True)
+            if s.cdp:
+                assert not s.cdp.js("""
+                  return [...document.querySelector('.tool-row-content').querySelectorAll('button')].some(b=>b.innerText.trim()==='Check for updates' && !b.disabled);
+                """)
+            else:
+                assert not s.ytdlp_buttons("Check for updates")
+            assert sha256(custom)==hashes["x64"] and sha256(managed)==hashes["olderX64"]
+            record("custom-cli", managedUpdateDisabled=True, customUnchanged=True,
+                   managedUnchanged=True, actualPathVerified=True)
     assert api("repos/yt-dlp/yt-dlp/releases/latest")["tag_name"] == current, "Upstream latest changed during test"
     report["complete"] = True
     checkpoint()

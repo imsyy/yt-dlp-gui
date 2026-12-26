@@ -4,64 +4,46 @@ on:
     branches: [test/candidate-windows-arm-migration-89]
 permissions:
   contents: read
+  actions: read
 env:
   EXPECTED_CANDIDATE_SHA: '58984f8eb3138377ec0c380b499d3ad733a7ac98'
 jobs:
-  build-arm64:
-    runs-on: windows-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.EXPECTED_CANDIDATE_SHA }}
-          persist-credentials: false
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11.25.0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-pc-windows-msvc
-      - run: pnpm install --frozen-lockfile
-      - name: Build unsigned ARM64 NSIS directly from exact candidate
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if ((git rev-parse HEAD).Trim() -ne $env:EXPECTED_CANDIDATE_SHA) { throw 'Wrong candidate source' }
-          $overlay = Join-Path (Get-Location) 'src-tauri/arm-migration-ci.json'
-          '{"bundle":{"createUpdaterArtifacts":false}}' | Set-Content -Encoding utf8 -LiteralPath $overlay
-          pnpm tauri build --target aarch64-pc-windows-msvc --bundles nsis --config $overlay
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate build failed' }
-          $bundles = @(Get-ChildItem -LiteralPath 'src-tauri/target/aarch64-pc-windows-msvc/release/bundle/nsis' -Filter '*arm64-setup.exe' -File)
-          if ($bundles.Count -ne 1) { throw 'Need exactly one ARM64 NSIS output' }
-          New-Item -ItemType Directory -Path 'candidate-package' | Out-Null
-          Copy-Item -LiteralPath $bundles[0].FullName -Destination 'candidate-package'
-          @{
-            sourceSha = $env:EXPECTED_CANDIDATE_SHA
-            installer = $bundles[0].Name
-            sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $bundles[0].FullName).Hash.ToLowerInvariant()
-          } | ConvertTo-Json | Set-Content -Encoding utf8 'candidate-package/candidate-integrity.json'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: unsigned-exact-arm64-migration-candidate
-          path: candidate-package/
-          if-no-files-found: error
-          retention-days: 7
   native-windows-arm64:
-    needs: build-arm64
     runs-on: windows-11-arm
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: unsigned-exact-arm64-migration-candidate
-          path: candidate-package
+      - name: Verify and reuse the exact prior successful candidate build (read-only)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = 'imsyy/yt-dlp-gui'
+          $runId = 51907180846
+          $artifactId = 17895454213
+          $priorHead = '7ebc8366fe37cac4f52d3f0acff8928f59af0aca'
+          $expectedZip = '2edb431168950a579f5b3ac21b5be94074739846c84bfba57ebf079c2fbd11fc'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $run = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$repo/actions/runs/$runId"
+          if ($run.id -ne $runId -or $run.head_sha -ne $priorHead -or $run.head_branch -ne 'test/candidate-windows-arm-migration-89' -or $run.event -ne 'push') { throw 'Wrong original workflow run' }
+          $jobs = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$repo/actions/runs/$runId/jobs"
+          $build = @($jobs.jobs | Where-Object { $_.id -eq 160483864781 -and $_.name -eq 'build-arm64' -and $_.conclusion -eq 'success' })
+          if ($build.Count -ne 1) { throw 'Original build not proven successful' }
+          $artifact = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$repo/actions/artifacts/$artifactId"
+          if ($artifact.id -ne $artifactId -or $artifact.name -ne 'unsigned-exact-arm64-migration-candidate' -or $artifact.expired -or $artifact.digest -ne "sha256:$expectedZip" -or $artifact.workflow_run.id -ne $runId -or $artifact.workflow_run.head_sha -ne $priorHead) { throw 'Artifact provenance mismatch' }
+          $zip = Join-Path $env:RUNNER_TEMP 'exact-arm64-migration-candidate.zip'
+          curl.exe --fail --location --silent --show-error --max-time 180 --retry 2 -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$repo/actions/artifacts/$artifactId/zip" -o $zip
+          if ($LASTEXITCODE -ne 0) { throw 'Artifact GET failed' }
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedZip) { throw 'Artifact ZIP hash mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath 'candidate-package'
+          $manifest = Get-Content -Raw -LiteralPath 'candidate-package/candidate-integrity.json' | ConvertFrom-Json
+          $expectedInstaller = '11cd2c731b9f449271c91b9c800235f81fcebeb5ef23e85b314de4f65e52fc69'
+          if ($manifest.sourceSha -ne $env:EXPECTED_CANDIDATE_SHA -or $manifest.installer -ne 'YDL GUI_1.2.0_arm64-setup.exe' -or $manifest.sha256 -ne $expectedInstaller) { throw 'Candidate manifest identity mismatch' }
+          if ((Get-FileHash -LiteralPath (Join-Path 'candidate-package' $manifest.installer) -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedInstaller) { throw 'Candidate installer hash mismatch' }
+          Write-Output "Verified original successful build 160483864781, artifact $artifactId, exact candidate $env:EXPECTED_CANDIDATE_SHA"
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
