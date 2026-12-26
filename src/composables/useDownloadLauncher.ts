@@ -11,7 +11,7 @@ import { useStatusStore } from "@/stores/status";
 import { useVideoStore } from "@/stores/video";
 import { getPlaylistDownloadOptions } from "@/utils/playlist";
 import { isValidTimeRange } from "@/utils/validate";
-import { hasMissingStandardVideoSelection } from "@/utils/formats";
+import { getVideoQualityResolution, hasMissingStandardVideoSelection } from "@/utils/formats";
 import type { DownloadTask, FfmpegStatus, PendingItem } from "@/types";
 
 export type DownloadLaunchResult =
@@ -53,7 +53,14 @@ export const useDownloadLauncher = () => {
       const video = item.videoFormats.find(
         (format) => format.format_id === item.selectedVideoFormat,
       );
-      if (video?.height) parts.push(`${video.height}p`);
+      if (video) {
+        const resolution = getVideoQualityResolution(video.height, video.width);
+        if (resolution != null) {
+          parts.push(
+            resolution === video.height ? `${resolution}p` : `${video.width}×${video.height}`,
+          );
+        }
+      }
       if (video?.fps) parts.push(`${video.fps}fps`);
       if (item.downloadMode === "video") parts.push(t("detail.videoOnly"));
     }

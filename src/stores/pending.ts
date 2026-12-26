@@ -3,7 +3,7 @@ import { useSettingStore } from "@/stores/setting";
 import {
   getCodecKey,
   selectPreferredAudioFormat,
-  selectVideoFormatBelowHeight,
+  selectVideoFormatWithinQuality,
 } from "@/utils/formats";
 import { remapPlaylistSelection } from "@/utils/playlist";
 import type {
@@ -88,7 +88,7 @@ export const createPendingItem = (data: FetchedVideoData, quick = false): Pendin
     downloadMode: quick ? settingStore.quickDownloadMode : settingStore.defaultDownloadMode,
     standardVideoQuality,
     selectedVideoFormat: standardVideoQuality
-      ? selectVideoFormatBelowHeight(
+      ? selectVideoFormatWithinQuality(
           data.videoFormats,
           standardVideoQuality.maxHeight,
           standardVideoQuality.preferredCodec,
@@ -223,7 +223,7 @@ export const usePendingStore = defineStore("pending", () => {
     if (quality) {
       if (!quality.manualSelection || !retainedVideo) {
         quality.manualSelection = false;
-        item.selectedVideoFormat = selectVideoFormatBelowHeight(
+        item.selectedVideoFormat = selectVideoFormatWithinQuality(
           data.videoFormats,
           quality.maxHeight,
           quality.preferredCodec,

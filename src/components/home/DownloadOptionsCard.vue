@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { normalizeAudioFormat, normalizeVideoFormat } from "@/utils/normalizer";
-import { getCodecKey, getCodecLabel, selectVideoFormatBelowHeight } from "@/utils/formats";
+import { getCodecKey, getCodecLabel, selectVideoFormatWithinQuality } from "@/utils/formats";
 import { useSettingStore } from "@/stores/setting";
 import { useI18n } from "vue-i18n";
 import type { VideoFormat, VideoInfo } from "@/types";
@@ -139,7 +139,7 @@ const handleVideoCodecChange = (value: string) => {
   );
   if (!currentIsVisible) {
     selectedVideoFormat.value = props.standardMaxHeight
-      ? selectVideoFormatBelowHeight(filteredVideoFormats.value, props.standardMaxHeight, value)
+      ? selectVideoFormatWithinQuality(filteredVideoFormats.value, props.standardMaxHeight, value)
       : filteredVideoFormats.value[0]?.format_id || "";
   }
 };
