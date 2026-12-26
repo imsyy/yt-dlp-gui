@@ -44,6 +44,7 @@ yt-dlp 功能强大，但命令行操作门槛较高。**yt-dlp GUI** 将其封�
 - **封面下载** — 浏览并保存所有可用分辨率的封面图片
 - **字幕提取** — 下载 SRT / VTT / ASS / LRC 格式字幕，支持双语字幕合成
 - **直播弹幕归档** — 提取 YouTube 直播回放弹幕，支持正则筛选，导出为 JSON / CSV
+- **频道视频归档** — 同步频道视频、Shorts 及直播，支持手动标记已下载。JSON 导出包含当前筛选列表的手动标记，CSV 不包含。删除频道会清除归档及标记，不会删除已下载文件。
 - **插件管理** — 一键安装 yt-dlp 插件（如 ChromeCookieUnlock）
 - **浏览器扩展** — 配套 Chrome / Edge 扩展，一键将页面链接和 Cookie 发送到本应用（[详情](#浏览器扩展)）
 
@@ -84,7 +85,8 @@ yt-dlp 功能强大，但命令行操作门槛较高。**yt-dlp GUI** 将其封�
 |------|------|
 | Windows | `.exe` 安装包 |
 | macOS | `.dmg` |
-| Linux | `.AppImage` / `.deb` / `.rpm` |
+| Linux x64 | `.AppImage` / `.deb` / `.rpm` |
+| Linux ARM64 | `.deb` |
 
 #### Arch Linux
 

@@ -44,6 +44,7 @@ yt-dlp is powerful, but its command-line interface can be intimidating. **yt-dlp
 - **Thumbnail Downloader** — browse and save all available cover images in any resolution
 - **Subtitle Extractor** — download subtitles in SRT / VTT / ASS / LRC, with bilingual merge support
 - **Live Chat Archiver** — extract YouTube live chat replay, filter with regex, export as JSON / CSV
+- **Channel Video Archive** — sync channel videos, Shorts, and live streams, and manually mark downloaded entries. JSON exports include manual marks for the current filtered list; CSV exports omit them. Deleting a channel removes its archive and marks, not downloaded files.
 - **Plugin Manager** — install yt-dlp plugins (e.g. ChromeCookieUnlock) with one click
 - **Browser Extension** — companion Chrome / Edge extension that sends the page URL and required cookies to the app with one click ([details](#browser-extension))
 
@@ -84,7 +85,8 @@ Grab the latest release for your platform from [**Releases**](https://github.com
 |----------|------|
 | Windows  | `.exe` installer |
 | macOS    | `.dmg` |
-| Linux    | `.AppImage` / `.deb` / `.rpm` |
+| Linux x64 | `.AppImage` / `.deb` / `.rpm` |
+| Linux ARM64 | `.deb` |
 
 #### Arch Linux
 
