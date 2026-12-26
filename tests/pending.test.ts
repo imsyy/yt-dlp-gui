@@ -531,3 +531,58 @@ test("named processing presets survive the existing settings persistence without
   });
   disposePinia(restored);
 });
+
+test("the opt-in standard quality cap ranks resolution before codec and never exceeds the cap", () => {
+  const settings = useSettingStore();
+  const source = {
+    ...data,
+    videoFormats: [
+      { ...format("4k"), vcodec: "vp9", height: 2160 },
+      { ...format("1080"), vcodec: "vp9", height: 1080 },
+      { ...format("720"), vcodec: "avc1", height: 720 },
+      { ...format("unknown"), vcodec: "avc1" },
+    ],
+  };
+  settings.preferredVideoCodec = "h264";
+  expect(createPendingItem(source).selectedVideoFormat).toBe("720");
+  settings.standardMaxHeight = 1080;
+  expect(createPendingItem(source).selectedVideoFormat).toBe("1080");
+  expect(createPendingItem(source, true).selectedVideoFormat).toBe("720");
+  expect(createPendingItem({ ...source, isPlaylist: true }).selectedVideoFormat).toBe("720");
+  source.videoFormats.push({ ...format("1080-h264"), vcodec: "avc1", height: 1080 });
+  expect(createPendingItem(source).selectedVideoFormat).toBe("1080-h264");
+  settings.standardMaxHeight = 900;
+  expect(createPendingItem(source).selectedVideoFormat).toBe("720");
+  settings.standardMaxHeight = 360;
+  expect(createPendingItem(source).selectedVideoFormat).toBe("");
+});
+
+test("refresh recalculates automatic quality from the original settings but retains valid manual selections", () => {
+  const settings = useSettingStore();
+  const store = usePendingStore();
+  settings.standardMaxHeight = 1080;
+  settings.preferredVideoCodec = "h264";
+  const high = { ...format("4k"), vcodec: "vp9", height: 2160 };
+  const hd = { ...format("1080"), vcodec: "vp9", height: 1080 };
+  const hdAvc = { ...hd, format_id: "1080-h264", vcodec: "avc1" };
+  const low = { ...format("720"), vcodec: "avc1", height: 720 };
+  const source = { ...data, videoFormats: [high, low] };
+  const id = store.add(source);
+  const item = store.activeItem!;
+  expect(item.selectedVideoFormat).toBe("720");
+
+  settings.standardMaxHeight = 360;
+  settings.preferredVideoCodec = "vp9";
+  store.refresh(id, { ...source, videoFormats: [high, hd, hdAvc, low] });
+  expect(item.selectedVideoFormat).toBe("1080-h264");
+
+  item.selectedVideoFormat = "4k";
+  item.standardVideoQuality!.manualSelection = true;
+  store.refresh(id, { ...source, videoFormats: [high, hd] });
+  expect(item.selectedVideoFormat).toBe("4k");
+  store.refresh(id, { ...source, videoFormats: [hd, low] });
+  expect(item.selectedVideoFormat).toBe("1080");
+  expect(item.standardVideoQuality?.manualSelection).toBe(false);
+  store.refresh(id, { ...source, videoFormats: [high] });
+  expect(item.selectedVideoFormat).toBe("");
+});

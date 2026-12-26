@@ -77,6 +77,7 @@
     "audioOnly": "Yalnızca Ses",
     "videoOnly": "Yalnızca Video",
     "defaultQuality": "Varsayılan Kalite",
+    "standardQualityNoMatch": "{height}p veya daha düşük bir video biçimi seçilmedi. Elle bir biçim seçin ya da varsayılanı değiştirip yeniden analiz edin.",
     "unknownVideo": "Bilinmeyen Video",
     "end": "Bitiş",
     "estimatedSize": "Tahmini boyut:",

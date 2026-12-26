@@ -1,6 +1,10 @@
 import { defineStore } from "pinia";
 import { useSettingStore } from "@/stores/setting";
-import { getCodecKey, selectPreferredAudioFormat } from "@/utils/formats";
+import {
+  getCodecKey,
+  selectPreferredAudioFormat,
+  selectVideoFormatBelowHeight,
+} from "@/utils/formats";
 import { remapPlaylistSelection } from "@/utils/playlist";
 import type {
   FetchedVideoData,
@@ -62,7 +66,14 @@ const selectSubtitleInAppLanguage = (info: VideoInfo, locale: string): string[] 
  */
 export const createPendingItem = (data: FetchedVideoData, quick = false): PendingItem => {
   const settingStore = useSettingStore();
-  const maxHeight = quick ? settingStore.quickMaxHeight : undefined;
+  const standardVideoQuality =
+    !quick && !data.isPlaylist && settingStore.standardMaxHeight > 0
+      ? {
+          maxHeight: settingStore.standardMaxHeight,
+          preferredCodec: settingStore.preferredVideoCodec,
+          manualSelection: false,
+        }
+      : undefined;
   const defaultCustomArgs = quick
     ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
     : settingStore.defaultCustomArgs;
@@ -75,12 +86,19 @@ export const createPendingItem = (data: FetchedVideoData, quick = false): Pendin
       ? data.playlistEntries.map((entry, i) => entry.playlist_index ?? i + 1)
       : [],
     downloadMode: quick ? settingStore.quickDownloadMode : settingStore.defaultDownloadMode,
-    selectedVideoFormat: selectVideoFormat(
-      data.videoFormats,
-      settingStore.preferredVideoCodec,
-      maxHeight,
-      quick ? settingStore.quickPreferredFps : undefined,
-    ),
+    standardVideoQuality,
+    selectedVideoFormat: standardVideoQuality
+      ? selectVideoFormatBelowHeight(
+          data.videoFormats,
+          standardVideoQuality.maxHeight,
+          standardVideoQuality.preferredCodec,
+        )
+      : selectVideoFormat(
+          data.videoFormats,
+          settingStore.preferredVideoCodec,
+          quick ? settingStore.quickMaxHeight : undefined,
+          quick ? settingStore.quickPreferredFps : undefined,
+        ),
     // Raw audio IDs are per-entry. A playlist defaults to yt-dlp's own choice for each item.
     selectedAudioFormat: data.isPlaylist
       ? ""
@@ -199,11 +217,23 @@ export const usePendingStore = defineStore("pending", () => {
     item.playlistOverview = data.playlistOverview;
     const indices = data.playlistEntries.map((entry, i) => entry.playlist_index ?? i + 1);
     item.selectedPlaylistItems = data.isPlaylist ? (wasPlaylist ? retainedSelection : indices) : [];
-    item.selectedVideoFormat = data.videoFormats.some(
-      (format) => format.format_id === selectedVideo,
-    )
-      ? selectedVideo
-      : (data.videoFormats[0]?.format_id ?? "");
+    const retainedVideo = data.videoFormats.some((format) => format.format_id === selectedVideo);
+    if (data.isPlaylist) item.standardVideoQuality = undefined;
+    const quality = item.standardVideoQuality;
+    if (quality) {
+      if (!quality.manualSelection || !retainedVideo) {
+        quality.manualSelection = false;
+        item.selectedVideoFormat = selectVideoFormatBelowHeight(
+          data.videoFormats,
+          quality.maxHeight,
+          quality.preferredCodec,
+        );
+      }
+    } else {
+      item.selectedVideoFormat = retainedVideo
+        ? selectedVideo
+        : (data.videoFormats[0]?.format_id ?? "");
+    }
     const retainedAudio = selectedAudio.filter((id) =>
       data.audioFormats.some((format) => format.format_id === id),
     );

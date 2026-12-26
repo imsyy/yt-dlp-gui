@@ -48,6 +48,7 @@
     "language": "語言",
     "langAuto": "跟隨系統",
     "downloadOptions": "下載選項",
+    "standardMaxQualityHint": "標準模式下解析單一影片時，預設選擇不超過此上限的最高可選畫質，仍可手動選擇。",
     "proxy": "代理",
     "proxyPlaceholder": "如 http://127.0.0.1:7890",
     "proxyDesc": "下載時透過代理伺服器轉發請求，地址與連接埠為必填",

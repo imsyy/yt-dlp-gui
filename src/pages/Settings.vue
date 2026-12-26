@@ -6,6 +6,7 @@ import { useStatusStore } from "@/stores/status";
 import { useI18n } from "vue-i18n";
 import { localeEntries } from "@/locales";
 import { getVersion } from "@tauri-apps/api/app";
+import { VIDEO_QUALITY_OPTIONS } from "@/utils/formats";
 
 const { t } = useI18n();
 const settingStore = useSettingStore();
@@ -47,6 +48,11 @@ const notifyModeOptions = computed(() => [
   { label: t("settings.inApp"), value: "app" },
   { label: t("settings.systemNotification"), value: "system" },
   { label: t("settings.all"), value: "all" },
+]);
+
+const standardQualityOptions = computed(() => [
+  { label: t("detail.noLimit"), value: 0 },
+  ...VIDEO_QUALITY_OPTIONS,
 ]);
 
 const downloadModeOptions = computed(() => [
@@ -251,6 +257,22 @@ watch(
               size="small"
               style="width: 160px"
             />
+          </div>
+          <div>
+            <div class="info-row">
+              <span class="info-label">{{ $t("home.maxQuality") }}</span>
+              <n-select
+                v-model:value="settingStore.standardMaxHeight"
+                :options="standardQualityOptions"
+                :aria-label="$t('home.maxQuality')"
+                aria-describedby="standard-quality-hint"
+                size="small"
+                style="width: 160px"
+              />
+            </div>
+            <n-text id="standard-quality-hint" depth="3" class="option-hint">
+              {{ $t("settings.standardMaxQualityHint") }}
+            </n-text>
           </div>
         </div>
         <div class="info-list">
