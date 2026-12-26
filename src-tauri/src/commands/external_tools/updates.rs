@@ -1,6 +1,11 @@
 //! 外部工具的远端版本检测。
 
-use std::{cmp::Ordering, time::Duration};
+use std::{
+    cmp::Ordering,
+    fs::File,
+    io::{Read, Seek, SeekFrom},
+    time::Duration,
+};
 
 use tauri::AppHandle;
 
@@ -16,6 +21,7 @@ pub struct ToolUpdateCheck {
     pub update_available: bool,
     pub current_version: String,
     pub latest_version: String,
+    pub native_architecture_upgrade: bool,
 }
 
 async fn get_status(app: AppHandle, tool: &str) -> Result<ToolStatus, String> {
@@ -93,6 +99,30 @@ fn compare_versions(left: &str, right: &str) -> Result<Ordering, String> {
     Ok(Ordering::Equal)
 }
 
+/// 仅识别明确的 AMD64 PE，无法读取或未知架构时保留原版本检测逻辑。
+fn is_x64_pe(mut executable: impl Read + Seek) -> bool {
+    let mut dos_header = [0; 64];
+    if executable.read_exact(&mut dos_header).is_err() || &dos_header[..2] != b"MZ" {
+        return false;
+    }
+    let pe_offset = u32::from_le_bytes([
+        dos_header[0x3c],
+        dos_header[0x3d],
+        dos_header[0x3e],
+        dos_header[0x3f],
+    ]);
+    if pe_offset < 64 {
+        return false;
+    }
+    let mut pe_header = [0; 6];
+    executable
+        .seek(SeekFrom::Start(u64::from(pe_offset)))
+        .is_ok()
+        && executable.read_exact(&mut pe_header).is_ok()
+        && &pe_header[..4] == b"PE\0\0"
+        && u16::from_le_bytes([pe_header[4], pe_header[5]]) == 0x8664
+}
+
 #[tauri::command]
 pub async fn check_tool_update(app: AppHandle, tool: String) -> Result<ToolUpdateCheck, String> {
     let status = get_status(app, &tool).await?;
@@ -110,19 +140,44 @@ pub async fn check_tool_update(app: AppHandle, tool: String) -> Result<ToolUpdat
     let latest_version = version_token(&latest_tag)
         .ok_or_else(|| format!("err_invalid_tool_version:{}", latest_tag))?
         .to_string();
-    let update_available =
-        compare_versions(&latest_version, &current_version)? == Ordering::Greater;
+    let ordering = compare_versions(&latest_version, &current_version)?;
+    // ARM64 应用中的旧内置 x64 版本即使版本号相同，也可以由用户确认换成原生版本。
+    let native_architecture_upgrade = cfg!(all(target_os = "windows", target_arch = "aarch64"))
+        && tool == "yt-dlp"
+        && status.is_managed
+        && ordering == Ordering::Equal
+        && File::open(&status.path).is_ok_and(is_x64_pe);
 
     Ok(ToolUpdateCheck {
-        update_available,
+        update_available: ordering == Ordering::Greater || native_architecture_upgrade,
         current_version,
         latest_version,
+        native_architecture_upgrade,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recognizes_only_valid_x64_pe_headers() {
+        use std::io::Cursor;
+
+        let mut header = [0u8; 134];
+        header[..2].copy_from_slice(b"MZ");
+        header[0x3c..0x40].copy_from_slice(&128u32.to_le_bytes());
+        header[128..132].copy_from_slice(b"PE\0\0");
+
+        for (machine, expected) in [(0x8664u16, true), (0xaa64, false), (0x014c, false)] {
+            header[132..].copy_from_slice(&machine.to_le_bytes());
+            assert_eq!(is_x64_pe(Cursor::new(header)), expected);
+        }
+        header[132..].copy_from_slice(&0x8664u16.to_le_bytes());
+        assert!(!is_x64_pe(Cursor::new(&header[..132])));
+        header[0x3c..0x40].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(!is_x64_pe(Cursor::new(header)));
+    }
 
     #[test]
     fn extracts_versions_from_all_supported_formats() {

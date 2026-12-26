@@ -290,8 +290,12 @@ const showUpdateConfirmDialog = (tool: ToolDefinition, result: ToolUpdateCheck) 
   window.$dialog.warning({
     title: t("settings.toolUpdateAvailable", { tool: tool.title }),
     content: t("settings.toolUpdateConfirm", {
-      current: result.currentVersion,
-      latest: result.latestVersion,
+      current: result.nativeArchitectureUpgrade
+        ? `${result.currentVersion} (x64)`
+        : result.currentVersion,
+      latest: result.nativeArchitectureUpgrade
+        ? `${result.latestVersion} (ARM64)`
+        : result.latestVersion,
     }),
     positiveText: t("settings.updateNow"),
     negativeText: t("common.cancel"),
@@ -621,7 +625,11 @@ onUnmounted(() => unlistenProgress?.());
                   class="latest-hint"
                   :title="$t('settings.latestVersion')"
                 >
-                  → {{ statusStore.toolUpdates[tool.key]?.latestVersion }}
+                  →
+                  {{
+                    (statusStore.toolUpdates[tool.key]?.latestVersion ?? "") +
+                    (statusStore.toolUpdates[tool.key]?.nativeArchitectureUpgrade ? " (ARM64)" : "")
+                  }}
                 </n-text>
               </dd>
             </div>

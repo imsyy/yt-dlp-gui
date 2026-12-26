@@ -33,6 +33,7 @@ export interface ToolUpdateCheck {
   updateAvailable: boolean;
   currentVersion: string;
   latestVersion: string;
+  nativeArchitectureUpgrade: boolean;
 }
 
 export type YtdlpStatus = ToolStatus;

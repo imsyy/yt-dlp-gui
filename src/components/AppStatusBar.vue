@@ -412,7 +412,12 @@ onUnmounted(() => {
             </div>
             <div v-if="hasToolUpdate(tool.key)" class="tool-field">
               <n-text depth="3">{{ $t("settings.latestVersion") }}</n-text>
-              <n-text type="warning">{{ statusStore.toolUpdates[tool.key]?.latestVersion }}</n-text>
+              <n-text type="warning">
+                {{
+                  (statusStore.toolUpdates[tool.key]?.latestVersion ?? "") +
+                  (statusStore.toolUpdates[tool.key]?.nativeArchitectureUpgrade ? " (ARM64)" : "")
+                }}
+              </n-text>
             </div>
             <div class="tool-field">
               <n-text depth="3">{{ $t("statusBar.source") }}</n-text>
