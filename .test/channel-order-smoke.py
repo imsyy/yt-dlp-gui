@@ -107,20 +107,35 @@ with sync_playwright() as pw:
         scroll_top=inner_scroll.evaluate("e=>e.scrollTop")
         assert area.evaluate("e=>e.scrollTop===0")
         assert scroll_top>80,scroll_top
+        # Leave the edge zone first: the rows are moving while auto-scroll is active.
+        page.mouse.move(p_x,viewport["y"]+viewport["height"]/2)
+        page.wait_for_timeout(100)
+        settled_scroll=inner_scroll.evaluate("e=>e.scrollTop")
+        page.wait_for_timeout(100)
+        assert inner_scroll.evaluate("e=>e.scrollTop")==settled_scroll, "scroll did not stop in the interior"
+        assert settled_scroll>=scroll_top
         visible = page.evaluate("""area=>[...document.querySelectorAll('[data-channel-id]')].filter(e=>{
           const r=e.getBoundingClientRect();
-          return r.top>=area.y+30 && r.bottom<=area.y+area.height-30;
+          return r.top>=area.y+36 && r.bottom<=area.y+area.height-36;
         }).map(e=>e.dataset.channelId)""",viewport)
-        print("edge auto-scroll",scroll_top,"visible",visible)
-        target_id=visible[-1]
+        print("edge auto-scroll",scroll_top,"settled",settled_scroll,"visible",visible)
+        target_id=visible[len(visible)//2]
         assert int(target_id[1:])>=8,target_id
         target=page.locator(f"[data-channel-id='{target_id}']").bounding_box()
-        page.mouse.move(p_x,target["y"]+target["height"]*.75,steps=4)
+        drop_y=target["y"]+target["height"]*.75
+        page.mouse.move(p_x,drop_y)
         page.wait_for_timeout(100)
+        hit=page.evaluate("([x,y])=>document.elementFromPoint(x,y)?.closest('[data-channel-id]')?.dataset.channelId",[p_x,drop_y])
+        print("settled drop target",target_id,"hit",hit,"marker",page.locator(".drop-after").evaluate_all("(els)=>els.map(e=>e.dataset.channelId)"))
+        assert hit==target_id and inner_scroll.evaluate("e=>e.scrollTop")==settled_scroll
         assert page.locator(f"[data-channel-id='{target_id}'].drop-after").count()==1
+        page.screenshot(path=str(root/"channel-after-scroll-marker.png"))
+        expected=ids()
+        expected.remove("n0")
+        expected.insert(expected.index(target_id)+1,"n0")
         page.mouse.up()
         page.wait_for_timeout(150)
-        assert ids().index("n0")>=8,ids()
+        assert ids()==expected and ids().index("n0")>=8,ids()
         assert order()==ids()
         print("edge-scroll reorder",ids().index("n0"))
         page.screenshot(path=str(root/"channel-order-scroll.png"))
