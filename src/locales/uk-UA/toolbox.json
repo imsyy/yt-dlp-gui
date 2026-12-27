@@ -135,6 +135,8 @@
     "viewSource": "Переглянути вихідний код на GitHub"
   },
   "channelArchive": {
+    "reorderChannel": "Перемістити {name} (перетягніть або використайте ↑/↓)",
+    "resetChannelOrder": "Скинути порядок каналів",
     "markDownloaded": "Позначити як завантажене",
     "unmarkDownloaded": "Зняти позначку",
     "markedDownloaded": "Вручну позначено як завантажене",

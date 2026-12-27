@@ -135,6 +135,8 @@
     "viewSource": "Fooráskód megtekintése a GitHubon"
   },
   "channelArchive": {
+    "reorderChannel": "{name} átrendezése (húzással vagy ↑/↓ billentyűvel)",
+    "resetChannelOrder": "Csatornasorrend visszaállítása",
     "markDownloaded": "Letöltöttként jelölés",
     "unmarkDownloaded": "Jelölés törlése",
     "markedDownloaded": "Kézzel letöltöttként jelölve",

@@ -1,15 +1,22 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createRenderer, nextTick } from "vue";
+import { createRenderer, nextTick, reactive } from "vue";
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type Event } from "@tauri-apps/api/event";
 import { useChannelArchive } from "@/composables/useChannelArchive";
 import { showErrorDialog } from "@/utils/format";
-import type { ChannelVideoRecord, ChannelVideosPage, ChannelVideosQuery } from "@/types";
+import type {
+  ChannelRecord,
+  ChannelSyncProgressPayload,
+  ChannelVideoRecord,
+  ChannelVideosPage,
+  ChannelVideosQuery,
+} from "@/types";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: vi.fn() }));
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock("@/stores/setting", () => ({ useSettingStore: () => ({}) }));
+vi.mock("@/stores/setting", () => ({ useSettingStore: () => settings }));
 vi.mock("@/stores/video", () => ({ useVideoStore: () => ({}) }));
 vi.mock("@/utils/format", () => ({
   showErrorDialog: vi.fn(),
@@ -42,9 +49,30 @@ interface MarkerRequest {
   reject: (error: Error) => void;
 }
 
+const settings = reactive<{ channelArchiveOrder: string[] | null }>({ channelArchiveOrder: null });
+let channelRows: ChannelRecord[];
+let syncProgress: ((event: Event<ChannelSyncProgressPayload>) => void) | undefined;
 let requests: Request[];
 let marks: MarkerRequest[];
 let unmount: (() => void) | undefined;
+
+const channel = (id: string): ChannelRecord => ({
+  id,
+  title: "Same title",
+  url: `https://example.com/${id}`,
+  uploader: "",
+  uploaderId: "",
+  avatar: "",
+  banner: "",
+  description: "",
+  platform: "youtube",
+  subscriberCount: null,
+  videoCount: 0,
+  lastSyncedAt: null,
+  syncStatus: "idle",
+  syncError: null,
+  createdAt: 0,
+});
 
 const video = (id: string, channelId = "channel-a"): ChannelVideoRecord => ({
   id,
@@ -97,7 +125,19 @@ beforeEach(() => {
   vi.clearAllMocks();
   requests = [];
   marks = [];
+  channelRows = [];
+  settings.channelArchiveOrder = null;
+  syncProgress = undefined;
+  vi.mocked(listen).mockImplementation(async (event, handler) => {
+    if (event === "channel-sync-progress") {
+      syncProgress = handler as (event: Event<ChannelSyncProgressPayload>) => void;
+    }
+    return () => {};
+  });
   vi.mocked(invoke).mockImplementation((command, args) => {
+    if (command === "channel_list") {
+      return Promise.resolve(channelRows) as ReturnType<typeof invoke>;
+    }
     if (command === "channel_get_videos") {
       return new Promise((resolve, reject) => {
         requests.push({
@@ -120,6 +160,7 @@ afterEach(() => {
   unmount?.();
   unmount = undefined;
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 test("an outdated search cannot replace a newer same-channel query or fetch more pages", async () => {
@@ -291,4 +332,74 @@ test("changing channels while marking does not mark rows of the newly selected c
   expect(archive.videos.value[0].manuallyDownloaded).toBe(false);
   await archive.markVideosDownloaded(selected, true);
   expect(marks).toHaveLength(1);
+});
+
+test("channel ordering is opt-in, preserves selection, and reconciles new and deleted IDs", async () => {
+  channelRows = ["b", "a", "c"].map(channel);
+  let archive = await mountArchive();
+  const ids = () => archive.channels.value.map(({ id }) => id);
+  expect(ids()).toEqual(["b", "a", "c"]);
+  expect(settings.channelArchiveOrder).toBeNull();
+  archive.moveChannel("b", "a", true);
+  archive.moveChannel("c", "missing", false);
+  expect(settings.channelArchiveOrder).toBeNull();
+
+  archive.selectChannel("a");
+  archive.moveChannel("c", "b", true);
+  expect(ids()).toEqual(["c", "b", "a"]);
+  expect(archive.activeChannelId.value).toBe("a");
+  expect(settings.channelArchiveOrder).toEqual(ids());
+
+  unmount?.();
+  channelRows = ["d", "a", "c"].map(channel);
+  archive = await mountArchive();
+  expect(ids()).toEqual(["c", "a", "d"]);
+  expect(settings.channelArchiveOrder).toEqual(ids());
+
+  archive.selectChannel("a");
+  archive.resetChannelOrder();
+  expect(ids()).toEqual(["d", "a", "c"]);
+  expect(archive.activeChannelId.value).toBe("a");
+  expect(settings.channelArchiveOrder).toBeNull();
+
+  unmount?.();
+  channelRows = ["a", "c", "d"].map(channel);
+  archive = await mountArchive();
+  expect(ids()).toEqual(["a", "c", "d"]);
+  expect(settings.channelArchiveOrder).toBeNull();
+});
+
+test("an outdated channel refresh cannot prune saved order or change the active channel", async () => {
+  channelRows = ["a", "b", "c"].map(channel);
+  const archive = await mountArchive();
+  archive.moveChannel("c", "a", true);
+  archive.selectChannel("b");
+  await nextTick();
+  vi.stubGlobal("window", { $message: { success: vi.fn() } });
+  const pending: Array<(list: ChannelRecord[]) => void> = [];
+  vi.mocked(invoke).mockImplementation((command) => {
+    if (command === "channel_list") {
+      return new Promise((resolve) => pending.push(resolve));
+    }
+    return Promise.resolve([]) as ReturnType<typeof invoke>;
+  });
+  const completed = (channelId: string) =>
+    syncProgress?.({
+      event: "channel-sync-progress",
+      id: 0,
+      payload: { channelId, status: "completed", newSynced: 1, totalSynced: 1 },
+    });
+
+  await nextTick();
+  completed("a");
+  completed("c");
+  expect(pending).toHaveLength(2);
+  pending[1](["d", "c", "b", "a"].map(channel));
+  await settle();
+  pending[0](["a", "c"].map(channel));
+  await settle();
+
+  expect(archive.channels.value.map(({ id }) => id)).toEqual(["c", "a", "b", "d"]);
+  expect(settings.channelArchiveOrder).toEqual(["c", "a", "b", "d"]);
+  expect(archive.activeChannelId.value).toBe("b");
 });

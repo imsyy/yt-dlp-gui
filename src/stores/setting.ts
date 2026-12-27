@@ -206,6 +206,9 @@ export const useSettingStore = defineStore(
     /** 在任务栏显示下载进度 */
     const showTaskbarProgress = ref(true);
 
+    /** 归档频道的手动排序，null 表示保留默认顺序 */
+    const channelArchiveOrder = ref<string[] | null>(null);
+
     return {
       locale,
       themeMode,
@@ -283,6 +286,7 @@ export const useSettingStore = defineStore(
       youtubePoToken,
       youtubeVisitorData,
       showTaskbarProgress,
+      channelArchiveOrder,
     };
   },
   {

@@ -135,6 +135,8 @@
     "viewSource": "Ver código fuente en GitHub"
   },
   "channelArchive": {
+    "reorderChannel": "Reordenar {name} (arrastra o usa ↑/↓)",
+    "resetChannelOrder": "Restablecer el orden de los canales",
     "markDownloaded": "Marcar como descargado",
     "unmarkDownloaded": "Quitar marca de descarga",
     "markedDownloaded": "Marcado manualmente como descargado",
