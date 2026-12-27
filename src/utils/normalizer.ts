@@ -1,4 +1,9 @@
-import type { NormalizedAudioFormat, NormalizedVideoFormat, VideoFormat } from "@/types";
+import type {
+  NormalizedAudioFormat,
+  NormalizedVideoFormat,
+  PendingItem,
+  VideoFormat,
+} from "@/types";
 import { getCodecKey, getCodecLabel, getVideoQualityResolution } from "./formats.ts";
 
 /** 格式化文件大小为可读字符串（B / KB / MB / GB） */
@@ -33,6 +38,64 @@ export const estimateFileSize = (
   format: VideoFormat,
   _duration?: number | null,
 ): { size: number; isEstimated: boolean } => resolveFileSize(format);
+
+/**
+ * Format the size of explicitly selected source streams. A pending task may
+ * have automatic stream selection or multiple playlist entries; their total
+ * size cannot be inferred from just the available format metadata.
+ */
+export const formatPendingSize = (item: PendingItem): string | null => {
+  if (
+    // Custom arguments run after the GUI selection and may override it.
+    item.customArgs?.trim() ||
+    item.isPlaylist ||
+    item.videoInfo.is_live ||
+    item.videoInfo.live_status === "is_live" ||
+    item.liveFromStart ||
+    (item.startTime ?? 0) > 0 ||
+    item.endTime != null
+  ) {
+    return null;
+  }
+
+  const audioIds = item.selectedAudioFormat.split("+").filter(Boolean);
+  const selectedVideo = item.videoFormats.find((f) => f.format_id === item.selectedVideoFormat);
+  const selectedFormats: Array<VideoFormat | undefined> = [];
+  if (item.extractAudio || item.recodeFormat === "m4a" || item.downloadMode === "audio") {
+    // The launcher selects only the first audio track in audio extraction mode.
+    selectedFormats.push(item.audioFormats.find((f) => f.format_id === audioIds[0]));
+  } else if (item.downloadMode === "video") {
+    selectedFormats.push(selectedVideo);
+  } else {
+    if (item.selectedVideoFormat) {
+      // A video-only stream with automatic audio is not the whole download.
+      if (
+        !audioIds.length &&
+        !item.noMerge &&
+        (!selectedVideo?.acodec || selectedVideo.acodec === "none")
+      ) {
+        return null;
+      }
+      selectedFormats.push(selectedVideo);
+    }
+    selectedFormats.push(
+      ...audioIds.map((id) => item.audioFormats.find((f) => f.format_id === id)),
+    );
+  }
+
+  let total = 0;
+  let isEstimated = false;
+  for (const format of selectedFormats) {
+    if (!format) return null;
+    const { size, isEstimated: approximate } = resolveFileSize(format);
+    if (!Number.isFinite(size) || size <= 0) return null;
+    total += size;
+    isEstimated ||= approximate;
+  }
+
+  if (!Number.isFinite(total) || total <= 0) return null;
+  return `${isEstimated ? "~" : ""}${formatFileSize(total)}`;
+};
 
 export type NormalizerTranslator = (key: string, params?: Record<string, unknown>) => string;
 
