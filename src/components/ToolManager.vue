@@ -127,6 +127,13 @@ const setSource = (tool: ToolKey, value: SelectableToolSource) => {
   }
 };
 
+const updateIds: Record<ToolKey, number> = { "yt-dlp": 0, deno: 0, ffmpeg: 0 };
+const invalidateUpdateCheck = (key: ToolKey) => {
+  updateIds[key]++;
+  checkingUpdates[key] = false;
+  statusStore.toolUpdates[key] = null;
+};
+
 const applySources = () =>
   invoke("set_tool_sources", {
     ytdlp: settingStore.ytdlpSource,
@@ -188,7 +195,6 @@ const handleSourceChange = async (tool: ToolDefinition, value: SelectableToolSou
   try {
     setSource(tool.key, value);
     statuses[tool.key] = null;
-    statusStore.toolUpdates[tool.key] = null;
     await applySources();
     await refreshTool(tool);
   } catch (e: unknown) {
@@ -203,7 +209,6 @@ const handleLocalPathApply = async () => {
   savingLocalPath.value = true;
   settingStore.ytdlpLocalPath = localPathInput.value;
   statuses["yt-dlp"] = null;
-  statusStore.toolUpdates["yt-dlp"] = null;
   try {
     await applySources();
     await refreshTool(tools.value[0]);
@@ -229,7 +234,11 @@ const runOperation = async (
   tool: ToolDefinition,
   operation: "install" | "update",
   command: string,
+  isCurrent = () => true,
 ) => {
+  if (!isCurrent()) return;
+  const source = getSource(tool.key);
+  const channel = settingStore.ytdlpChannel;
   const state = operations[tool.key];
   state.active = true;
   state.operation = operation;
@@ -238,7 +247,12 @@ const runOperation = async (
   try {
     // yt-dlp 下载/更新都使用当前所选通道的构建仓库，先同步再执行
     if (tool.key === "yt-dlp") await applyYtdlpChannel();
-    await invoke(command);
+    if (!isCurrent()) return;
+    if (tool.key === "yt-dlp" && operation === "update") {
+      await invoke(command, { expectedSource: source, expectedChannel: channel });
+    } else {
+      await invoke(command);
+    }
     window.$message.success(
       operation === "install"
         ? t("settings.toolInstallComplete", { tool: tool.title })
@@ -247,7 +261,7 @@ const runOperation = async (
     await refreshTool(tool);
     if (tool.key === "yt-dlp" && statuses["yt-dlp"]?.isManaged) {
       // 本次安装/更新的是内置 yt-dlp，记录其构建通道，用于跨通道切换（含降级）判断
-      settingStore.ytdlpInstalledChannel = settingStore.ytdlpChannel;
+      settingStore.ytdlpInstalledChannel = channel;
     }
     // 已更新到最新，清除之前检测到的更新标记
     statusStore.toolUpdates[tool.key] = null;
@@ -273,7 +287,7 @@ const handleInstall = async (tool: ToolDefinition) => {
   await runOperation(tool, "install", tool.installCommand);
 };
 
-const handleUpdate = (tool: ToolDefinition) => {
+const handleUpdate = (tool: ToolDefinition, isCurrent = () => true) => {
   if (
     isLocalYtdlp(tool.key) ||
     isSystemRuntime(tool.key) ||
@@ -282,11 +296,22 @@ const handleUpdate = (tool: ToolDefinition) => {
     return;
   }
   const command = tool.updateCommand || tool.installCommand;
-  return runOperation(tool, "update", command);
+  return runOperation(tool, "update", command, isCurrent);
 };
 
 /** 通用的更新确认框：显示当前/最新版本，确认后更新 */
-const showUpdateConfirmDialog = (tool: ToolDefinition, result: ToolUpdateCheck) => {
+const showUpdateConfirmDialog = (
+  tool: ToolDefinition,
+  result: ToolUpdateCheck,
+  isCurrent: () => boolean,
+) => {
+  const canConfirm = () =>
+    isCurrent() &&
+    (!result.nativeArchitectureUpgrade ||
+      (tool.key === "yt-dlp" &&
+        getSource(tool.key) === "managed" &&
+        statuses[tool.key]?.isManaged === true));
+  if (!canConfirm()) return;
   window.$dialog.warning({
     title: t("settings.toolUpdateAvailable", { tool: tool.title }),
     content: t("settings.toolUpdateConfirm", {
@@ -300,28 +325,46 @@ const showUpdateConfirmDialog = (tool: ToolDefinition, result: ToolUpdateCheck) 
     positiveText: t("settings.updateNow"),
     negativeText: t("common.cancel"),
     onPositiveClick: () => {
-      void handleUpdate(tool);
+      if (canConfirm() && !operations[tool.key].active) void handleUpdate(tool, canConfirm);
     },
   });
 };
 
-const handleCheckUpdate = async (tool: ToolDefinition) => {
-  checkingUpdates[tool.key] = true;
+const handleCheckUpdate = async (tool: ToolDefinition, channelSwitch = false) => {
+  const key = tool.key;
+  const checkId = ++updateIds[key];
+  const isCurrent = () => checkId === updateIds[key];
+  checkingUpdates[key] = true;
   try {
     // yt-dlp 按当前所选通道检查对应仓库的最新构建，先同步通道再检查
-    if (tool.key === "yt-dlp") await applyYtdlpChannel();
-    const result = await invoke<ToolUpdateCheck>("check_tool_update", { tool: tool.key });
-    // 记录检测结果：有更新时工具行标签切为"有更新"、状态栏亮点；无更新则清除旧标记
-    statusStore.toolUpdates[tool.key] = result.updateAvailable ? result : null;
-    if (!result.updateAvailable) {
+    if (key === "yt-dlp") await applyYtdlpChannel();
+    if (!isCurrent()) return;
+    const result = await invoke<ToolUpdateCheck>("check_tool_update", { tool: key });
+    if (!isCurrent()) return;
+    // 跨通道同版本且无需换架构时，只更新已安装通道记录。
+    if (
+      channelSwitch &&
+      result.currentVersion === result.latestVersion &&
+      !result.nativeArchitectureUpgrade
+    ) {
+      settingStore.ytdlpInstalledChannel = settingStore.ytdlpChannel;
+      statusStore.toolUpdates[key] = null;
       window.$message.success(t("settings.alreadyLatest"));
       return;
     }
-    showUpdateConfirmDialog(tool, result);
+    const updateAvailable = channelSwitch || result.updateAvailable;
+    // 记录当前检测结果，过期的检测不能更新标记或打开确认框。
+    statusStore.toolUpdates[key] = updateAvailable ? { ...result, updateAvailable } : null;
+    if (!updateAvailable) {
+      window.$message.success(t("settings.alreadyLatest"));
+      return;
+    }
+    showUpdateConfirmDialog(tool, result, isCurrent);
   } catch (e: unknown) {
-    window.$message.error(t("settings.toolUpdateCheckFailed", { tool: tool.title, e }));
+    if (isCurrent())
+      window.$message.error(t("settings.toolUpdateCheckFailed", { tool: tool.title, e }));
   } finally {
-    checkingUpdates[tool.key] = false;
+    if (isCurrent()) checkingUpdates[key] = false;
   }
 };
 
@@ -330,42 +373,24 @@ const handleChannelChange = async (value: YtdlpChannel) => {
   const previous = settingStore.ytdlpChannel;
   if (value === previous) return;
   settingStore.ytdlpChannel = value;
+  const changeId = updateIds["yt-dlp"];
   try {
     await applyYtdlpChannel();
   } catch (e: unknown) {
-    settingStore.ytdlpChannel = previous;
-    window.$message.error(t("settings.toolOperationFailed", { tool: "yt-dlp", e }));
+    if (changeId === updateIds["yt-dlp"]) {
+      settingStore.ytdlpChannel = previous;
+      window.$message.error(t("settings.toolOperationFailed", { tool: "yt-dlp", e }));
+    }
     return;
   }
+  if (changeId !== updateIds["yt-dlp"]) return;
   const tool = tools.value.find((item) => item.key === "yt-dlp");
   if (!tool || isLocalYtdlp("yt-dlp") || statuses["yt-dlp"]?.source === "custom") return;
   if (!statuses["yt-dlp"]?.installed) return;
-  // 仅内置版本需要跨通道切换处理（含降级）：版本比较会误判为"已是最新"，以通道切换为准。
-  // 系统版本直接走常规检测，确认后用 yt-dlp --update-to 切换并更新。
-  if (getSource("yt-dlp") !== "system" && settingStore.ytdlpInstalledChannel !== value) {
-    await handleChannelSwitchDownload(tool);
-    return;
-  }
-  await handleCheckUpdate(tool);
-};
-
-/** 跨通道切换（含降级）：版本相同则直接对齐记录，否则弹出通用的更新确认框 */
-const handleChannelSwitchDownload = async (tool: ToolDefinition) => {
-  checkingUpdates[tool.key] = true;
-  try {
-    const result = await invoke<ToolUpdateCheck>("check_tool_update", { tool: tool.key });
-    if (result.currentVersion === result.latestVersion) {
-      settingStore.ytdlpInstalledChannel = settingStore.ytdlpChannel;
-      window.$message.success(t("settings.alreadyLatest"));
-      return;
-    }
-    statusStore.toolUpdates[tool.key] = { ...result, updateAvailable: true };
-    showUpdateConfirmDialog(tool, result);
-  } catch (e: unknown) {
-    window.$message.error(t("settings.toolUpdateCheckFailed", { tool: tool.title, e }));
-  } finally {
-    checkingUpdates[tool.key] = false;
-  }
+  // 系统版本直接走常规检测；内置版本跨通道时还允许降级。
+  const channelSwitch =
+    getSource("yt-dlp") !== "system" && settingStore.ytdlpInstalledChannel !== value;
+  await handleCheckUpdate(tool, channelSwitch);
 };
 
 /** 该工具是否有检测到的可用更新 */
@@ -410,6 +435,27 @@ const copyToolValue = async (label: string, value: string) => {
 
 let unlistenProgress: (() => void) | null = null;
 
+// 配置一变化就使旧检查及其确认回调失效，即使之后切回原配置。
+watch(
+  [
+    () => settingStore.ytdlpSource,
+    () => settingStore.ytdlpChannel,
+    () => settingStore.ytdlpLocalPath,
+  ],
+  () => invalidateUpdateCheck("yt-dlp"),
+  { flush: "sync" },
+);
+watch(
+  [() => settingStore.denoSource, () => settingStore.jsRuntime],
+  () => invalidateUpdateCheck("deno"),
+  { flush: "sync" },
+);
+watch(
+  () => settingStore.ffmpegSource,
+  () => invalidateUpdateCheck("ffmpeg"),
+  { flush: "sync" },
+);
+
 watch(
   () => settingStore.ytdlpLocalPath,
   (path) => {
@@ -437,7 +483,10 @@ onMounted(async () => {
   await refreshAll();
 });
 
-onUnmounted(() => unlistenProgress?.());
+onUnmounted(() => {
+  for (const tool of tools.value) updateIds[tool.key]++;
+  unlistenProgress?.();
+});
 </script>
 
 <template>

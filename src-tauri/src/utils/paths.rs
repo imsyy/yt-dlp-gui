@@ -73,7 +73,14 @@ pub fn get_ytdlp_path(app: &AppHandle) -> Result<PathBuf, String> {
     if let Some(path) = get_cli_tool_path("yt-dlp") {
         return Ok(path);
     }
-    let source = get_tool_source("yt-dlp")?;
+    get_ytdlp_path_for_source(app, get_tool_source("yt-dlp")?)
+}
+
+/// 解析已选定的来源；更新操作不能因设置随后变化而切换目标。
+pub(crate) fn get_ytdlp_path_for_source(
+    app: &AppHandle,
+    source: ToolSource,
+) -> Result<PathBuf, String> {
     if source == ToolSource::Local {
         return validate_local_ytdlp_path(get_ytdlp_local_path()?);
     }
