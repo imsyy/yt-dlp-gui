@@ -1,5 +1,5 @@
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 import http.server, json, threading, functools
 repo=Path(__file__).resolve().parents[2]
 root=repo/"test-output"
@@ -24,6 +24,7 @@ with sync_playwright() as pw:
         id,url:"http://synthetic/"+id,title:"Synthetic "+id,thumbnail:"",formatLabel:"MP4",status:"completed",percent:100,speed:"",eta:"",downloaded:"",total:"1 KB",fileSizeBytes:1024,logs:[],outputFile:"/synthetic/same.mp4",createdAt:Date.now()+i,params:{url:"http://synthetic/"+id,downloadDir:"/synthetic",downloadMode:"default",subtitles:[]}
       }));
       window.testCalls=[];
+      window.testReleaseDelete=null;
       window.__TAURI_INTERNALS__ = {
         metadata:{currentWindow:{label:'main'},currentWebview:{label:'main'}},
         transformCallback:(cb)=>Math.floor(Math.random()*10000000),
@@ -33,7 +34,11 @@ with sync_playwright() as pw:
           if (["delete_task_output_file","db_delete_task","delete_file"].includes(cmd)) window.testCalls.push({cmd,payload});
           if(cmd==="db_get_tasks") return JSON.parse(JSON.stringify(rows));
           if(cmd==="check_files_exist") return payload.paths.map(()=>true);
-          if(cmd==="delete_task_output_file") { await new Promise(resolve=>setTimeout(resolve,750)); if(rows.length>1) throw "err_shared_output_file"; return; }
+          if(cmd==="delete_task_output_file") {
+            await new Promise(resolve=>{window.testReleaseDelete=resolve;});
+            if(rows.length>1) throw "err_shared_output_file";
+            return;
+          }
           if(cmd==="db_delete_task") {rows=rows.filter(x=>x.id!==payload.id); return;}
           if(cmd==="plugin:app|version") return "1.2.0";
           if(cmd==="get_ytdlp_status"||cmd==="get_ffmpeg_status"||cmd==="get_deno_status"||cmd==="get_js_runtime_status") return {installed:true,runnable:true,version:"test",source:"managed",path:"/synthetic/tool",canUpdate:false};
@@ -61,9 +66,15 @@ with sync_playwright() as pw:
         checkbox.click()
         button = dialog.get_by_role("button",name="Remove",exact=True)
         button.click()
-        from playwright.sync_api import expect
-        expect(button).to_be_disabled(timeout=500)
+        # While loading, Naive UI's accessible button name becomes "loading Remove".
+        # Hold the simulated IPC until we verify its actual disabled state.
+        page.wait_for_function("typeof window.testReleaseDelete === 'function'")
+        expect(dialog.locator("button.n-button--loading")).to_be_disabled()
+        expect(dialog.get_by_role("button",name="Cancel",exact=True)).to_be_disabled()
+        page.screenshot(path=str(root/"shared-delete-loading.png"))
+        page.evaluate("window.testReleaseDelete(); window.testReleaseDelete=null")
         page.get_by_text("Another completed task refers to this file. Remove the task record only.").wait_for(timeout=5000)
+        expect(dialog.get_by_role("button",name="Remove",exact=True)).to_be_enabled()
         assert card.count()==1 and page.locator(".task-card:visible").count()==2
         assert dialog.is_visible()
         assert [x['cmd'] for x in page.evaluate("window.testCalls")]==["delete_task_output_file"]
@@ -72,15 +83,28 @@ with sync_playwright() as pw:
         dialog.get_by_role("button",name="Remove",exact=True).click()
         card.wait_for(state="detached",timeout=5000)
         dialog.wait_for(state="hidden",timeout=5000)
-        assert [x['cmd'] for x in page.evaluate("window.testCalls")]==["delete_task_output_file","db_delete_task"]
+        page.wait_for_function("window.testCalls.length === 2")
+        assert page.evaluate("window.testCalls")==[
+            {"cmd":"delete_task_output_file","payload":{"id":"second"}},
+            {"cmd":"db_delete_task","payload":{"id":"second"}},
+        ]
         first=page.locator(".task-card:visible").filter(has_text="Synthetic first")
         first.locator("button.n-button--error-type").click()
         dialog=page.locator(".n-dialog:visible").filter(has_text="Are you sure you want to remove")
         dialog.locator(".n-checkbox").click()
         dialog.get_by_role("button",name="Remove",exact=True).click()
+        page.wait_for_function("typeof window.testReleaseDelete === 'function'")
+        expect(dialog.locator("button.n-button--loading")).to_be_disabled()
+        page.evaluate("window.testReleaseDelete(); window.testReleaseDelete=null")
         first.wait_for(state="detached",timeout=5000)
+        page.wait_for_function("window.testCalls.length === 4")
         calls=page.evaluate("window.testCalls")
-        assert [x['cmd'] for x in calls]==["delete_task_output_file","db_delete_task","delete_task_output_file","db_delete_task"],calls
+        assert calls==[
+            {"cmd":"delete_task_output_file","payload":{"id":"second"}},
+            {"cmd":"db_delete_task","payload":{"id":"second"}},
+            {"cmd":"delete_task_output_file","payload":{"id":"first"}},
+            {"cmd":"db_delete_task","payload":{"id":"first"}},
+        ],calls
         print("PASS: checked delete refuses, row/dialog remain; uncheck removes record only; unique checked delete invokes task-id command then row removal.",json.dumps(calls))
         assert not errors,errors
     except Exception:
