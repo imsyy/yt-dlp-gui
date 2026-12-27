@@ -61,7 +61,8 @@ const handleMenuSelect = (key: string, channel: ChannelRecord) => {
 };
 
 // 使用指针事件，避免 Windows WebView 的系统文件拖放机制拦截内部排序。
-const scrollbar = ref<(ScrollbarInst & { $el: HTMLElement }) | null>(null);
+const scrollbar = ref<ScrollbarInst | null>(null);
+const scrollArea = ref<HTMLElement | null>(null);
 const dragging = ref<{ id: string; pointerId: number } | null>(null);
 const dropTarget = ref<{ id: string; before: boolean } | null>(null);
 let pointer: { x: number; y: number } | null = null;
@@ -81,7 +82,7 @@ const updateDropTarget = () => {
     .elementFromPoint(pointer.x, pointer.y)
     ?.closest<HTMLElement>("[data-channel-id]");
   const id = row?.dataset.channelId;
-  if (!row || !id || id === dragging.value.id || !scrollbar.value?.$el.contains(row)) {
+  if (!row || !id || id === dragging.value.id || !scrollArea.value?.contains(row)) {
     dropTarget.value = null;
     return;
   }
@@ -94,7 +95,7 @@ const updateDrag = () => {
   if (!dragging.value || !pointer || props.loading) return;
   updateDropTarget();
 
-  const area = scrollbar.value?.$el.getBoundingClientRect();
+  const area = scrollArea.value?.getBoundingClientRect();
   if (!area || pointer.x < area.left || pointer.x > area.right) return;
   const edge = 28;
   const step =
@@ -184,91 +185,93 @@ onUnmounted(clearDrag);
       </n-flex>
     </template>
 
-    <n-scrollbar ref="scrollbar">
-      <n-spin :show="loading">
-        <n-empty
-          v-if="channels.length === 0"
-          size="small"
-          :description="$t('channelArchive.emptyChannels')"
-        />
+    <div ref="scrollArea" class="channel-scroll-area">
+      <n-scrollbar ref="scrollbar">
+        <n-spin :show="loading">
+          <n-empty
+            v-if="channels.length === 0"
+            size="small"
+            :description="$t('channelArchive.emptyChannels')"
+          />
 
-        <n-flex v-else vertical :size="6" class="channel-list">
-          <n-flex
-            v-for="channel in channels"
-            :key="channel.id"
-            align="center"
-            :size="8"
-            :wrap="false"
-            class="channel-item"
-            :data-channel-id="channel.id"
-            :class="{
-              'is-active': channel.id === activeId,
-              'is-dragging': channel.id === dragging?.id,
-              'drop-before': channel.id === dropTarget?.id && dropTarget.before,
-              'drop-after': channel.id === dropTarget?.id && !dropTarget.before,
-            }"
-            @click="emit('select', channel.id)"
-          >
-            <n-button
-              quaternary
-              circle
-              size="tiny"
-              class="channel-drag-handle"
-              :disabled="channels.length < 2 || loading"
-              :aria-label="$t('channelArchive.reorderChannel', { name: channel.title })"
-              :title="$t('channelArchive.reorderChannel', { name: channel.title })"
-              @click.stop
-              @pointerdown.stop="startDrag($event, channel.id)"
-              @pointermove="dragMove"
-              @pointerup="finishDrag"
-              @pointercancel="cancelDrag"
-              @lostpointercapture="cancelDrag"
-              @keydown="moveByKey($event, channel.id)"
+          <n-flex v-else vertical :size="6" class="channel-list">
+            <n-flex
+              v-for="channel in channels"
+              :key="channel.id"
+              align="center"
+              :size="8"
+              :wrap="false"
+              class="channel-item"
+              :data-channel-id="channel.id"
+              :class="{
+                'is-active': channel.id === activeId,
+                'is-dragging': channel.id === dragging?.id,
+                'drop-before': channel.id === dropTarget?.id && dropTarget.before,
+                'drop-after': channel.id === dropTarget?.id && !dropTarget.before,
+              }"
+              @click="emit('select', channel.id)"
             >
-              <template #icon>
-                <n-icon><icon-mdi-drag-vertical /></n-icon>
-              </template>
-            </n-button>
-
-            <n-badge
-              :show="channel.syncStatus === 'syncing' || isEnriching(channel.id)"
-              dot
-              type="warning"
-              :offset="[-4, 4]"
-              processing
-            >
-              <n-avatar round :size="30" :src="channel.avatar || undefined">
-                <template #fallback>
-                  <n-icon :size="16"><icon-mdi-account-circle /></n-icon>
-                </template>
-              </n-avatar>
-            </n-badge>
-
-            <n-flex vertical :size="0" class="channel-info" align="stretch">
-              <n-ellipsis :tooltip="true" class="channel-name">
-                {{ channel.title }}
-              </n-ellipsis>
-              <n-ellipsis :tooltip="false" class="channel-meta">
-                {{ platformOf(channel.platform) }} ·
-                {{ $t("channelArchive.videoCount", { count: channel.videoCount }) }}
-              </n-ellipsis>
-            </n-flex>
-
-            <n-dropdown
-              trigger="click"
-              :options="menuOptions"
-              @select="(key: string) => handleMenuSelect(key, channel)"
-            >
-              <n-button quaternary circle size="tiny" @click.stop>
+              <n-button
+                quaternary
+                circle
+                size="tiny"
+                class="channel-drag-handle"
+                :disabled="channels.length < 2 || loading"
+                :aria-label="$t('channelArchive.reorderChannel', { name: channel.title })"
+                :title="$t('channelArchive.reorderChannel', { name: channel.title })"
+                @click.stop
+                @pointerdown.stop="startDrag($event, channel.id)"
+                @pointermove="dragMove"
+                @pointerup="finishDrag"
+                @pointercancel="cancelDrag"
+                @lostpointercapture="cancelDrag"
+                @keydown="moveByKey($event, channel.id)"
+              >
                 <template #icon>
-                  <n-icon><icon-mdi-dots-vertical /></n-icon>
+                  <n-icon><icon-mdi-drag-vertical /></n-icon>
                 </template>
               </n-button>
-            </n-dropdown>
+
+              <n-badge
+                :show="channel.syncStatus === 'syncing' || isEnriching(channel.id)"
+                dot
+                type="warning"
+                :offset="[-4, 4]"
+                processing
+              >
+                <n-avatar round :size="30" :src="channel.avatar || undefined">
+                  <template #fallback>
+                    <n-icon :size="16"><icon-mdi-account-circle /></n-icon>
+                  </template>
+                </n-avatar>
+              </n-badge>
+
+              <n-flex vertical :size="0" class="channel-info" align="stretch">
+                <n-ellipsis :tooltip="true" class="channel-name">
+                  {{ channel.title }}
+                </n-ellipsis>
+                <n-ellipsis :tooltip="false" class="channel-meta">
+                  {{ platformOf(channel.platform) }} ·
+                  {{ $t("channelArchive.videoCount", { count: channel.videoCount }) }}
+                </n-ellipsis>
+              </n-flex>
+
+              <n-dropdown
+                trigger="click"
+                :options="menuOptions"
+                @select="(key: string) => handleMenuSelect(key, channel)"
+              >
+                <n-button quaternary circle size="tiny" @click.stop>
+                  <template #icon>
+                    <n-icon><icon-mdi-dots-vertical /></n-icon>
+                  </template>
+                </n-button>
+              </n-dropdown>
+            </n-flex>
           </n-flex>
-        </n-flex>
-      </n-spin>
-    </n-scrollbar>
+        </n-spin>
+      </n-scrollbar>
+    </div>
   </n-card>
 </template>
 
@@ -283,6 +286,14 @@ onUnmounted(clearDrag);
     flex-direction: column;
     padding: 0 8px 8px;
   }
+}
+
+.channel-scroll-area {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 
   :deep(.n-scrollbar) {
     flex: 1;
