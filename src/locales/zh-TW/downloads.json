@@ -79,6 +79,7 @@
     "audioOnly": "僅音訊",
     "videoOnly": "僅影片",
     "defaultQuality": "預設畫質",
+    "standardQualityNoMatch": "未選取 {height}p 及以下的影片格式，請手動選擇格式，或修改預設設定後重新解析。",
     "unknownVideo": "未知影片",
     "unknownResolution": "未知解析度",
     "audioRole": {

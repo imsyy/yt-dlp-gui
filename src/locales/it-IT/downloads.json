@@ -78,6 +78,7 @@
     "audioOnly": "Solo audio",
     "videoOnly": "Solo video",
     "defaultQuality": "Qualità predefinita",
+    "standardQualityNoMatch": "Nessun formato video di {height}p o inferiore selezionato. Scegli un formato manualmente oppure modifica il valore predefinito e analizza di nuovo.",
     "unknownVideo": "Video sconosciuto",
     "unknownResolution": "Risoluzione sconosciuta",
     "audioRole": {

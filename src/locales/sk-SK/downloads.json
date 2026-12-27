@@ -77,6 +77,7 @@
     "audioOnly": "Iba zvuk",
     "videoOnly": "Iba video",
     "defaultQuality": "Predvolená kvalita",
+    "standardQualityNoMatch": "Nie je vybratý formát videa s rozlíšením {height}p alebo nižším. Vyberte formát ručne alebo zmeňte predvolenú hodnotu a zopakujte analýzu.",
     "unknownVideo": "Neznáme video",
     "end": "Koniec",
     "estimatedSize": "Odhadovaná veľkosť:",

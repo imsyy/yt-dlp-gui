@@ -149,23 +149,16 @@ const handleOpenSource = async () => {
 /** 打开文件所在本地文件夹（仅已完成） */
 const handleOpenFolder = async () => {
   try {
-    if (props.task.outputFile) {
+    const outputFile = props.task.outputFile;
+    if (outputFile) {
       const [exists] = await invoke<boolean[]>("check_files_exist", {
-        paths: [props.task.outputFile],
+        paths: [outputFile],
       });
       if (exists) {
-        await revealItemInDir(props.task.outputFile);
-        return;
+        await revealItemInDir(outputFile);
+      } else {
+        window.$message.warning(t("downloads.fileNotExist"));
       }
-      window.$dialog.warning({
-        title: t("downloads.fileNotExist"),
-        content: t("downloads.fileDeletedOrMoved"),
-        positiveText: t("common.remove"),
-        negativeText: t("common.cancel"),
-        onPositiveClick: () => {
-          downloadStore.removeTask(props.task.id);
-        },
-      });
       return;
     }
     await revealItemInDir(props.task.params.downloadDir);
@@ -240,7 +233,7 @@ const handleRemove = () => {
   deleteFileChecked.value = false;
   const hasOutputFile = isCompleted.value && !!props.task.outputFile;
 
-  window.$dialog.warning({
+  const dialog = window.$dialog.warning({
     title: t("downloads.removeTask"),
     content: () =>
       h(NFlex, { vertical: true, size: 12 }, () => [
@@ -250,6 +243,7 @@ const handleRemove = () => {
               NCheckbox,
               {
                 checked: deleteFileChecked.value,
+                disabled: dialog.loading,
                 "onUpdate:checked": (value: boolean) => {
                   deleteFileChecked.value = value;
                 },
@@ -261,14 +255,25 @@ const handleRemove = () => {
     positiveText: t("common.remove"),
     negativeText: t("common.cancel"),
     onPositiveClick: async () => {
-      if (hasOutputFile && deleteFileChecked.value && props.task.outputFile) {
-        try {
-          await invoke("delete_file", { path: props.task.outputFile });
-        } catch {
-          // 忽略文件删除失败
-        }
+      if (dialog.loading) return false;
+      // 文件引用检查可能需要数秒，避免重复确认或误以为取消了删除。
+      dialog.loading = true;
+      dialog.negativeButtonProps = { disabled: true };
+      dialog.closable = false;
+      dialog.maskClosable = false;
+      dialog.closeOnEsc = false;
+      try {
+        await downloadStore.removeTask(props.task.id, hasOutputFile && deleteFileChecked.value);
+      } catch (error: unknown) {
+        window.$message.error(formatError(error instanceof Error ? error.message : String(error)));
+        return false;
+      } finally {
+        dialog.loading = false;
+        dialog.negativeButtonProps = { disabled: false };
+        dialog.closable = true;
+        dialog.maskClosable = true;
+        dialog.closeOnEsc = true;
       }
-      downloadStore.removeTask(props.task.id);
     },
   });
 };

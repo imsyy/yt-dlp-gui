@@ -77,6 +77,7 @@
     "audioOnly": "音声のみ",
     "videoOnly": "映像のみ",
     "defaultQuality": "デフォルト画質",
+    "standardQualityNoMatch": "{height}p 以下の動画形式が選択されていません。形式を手動で選択するか、既定値を変更して再解析してください。",
     "unknownVideo": "不明な動画",
     "end": "終了",
     "estimatedSize": "推定サイズ:",

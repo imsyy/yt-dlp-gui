@@ -338,6 +338,79 @@ test("removing a task waits for older writes and cannot recreate an orphaned row
   expect(invoke).toHaveBeenLastCalledWith("db_delete_task", { id: "remove" });
 });
 
+test("completed history survives an unavailable output drive and reconnect until explicitly removed", async () => {
+  const externalFile = "/external-drive/archive.mp4";
+  const internalFile = "/downloads/video.mp4";
+  let persisted = [
+    { ...createTask("archive", "completed"), outputFile: externalFile },
+    { ...createTask("video", "completed"), outputFile: internalFile },
+  ];
+  let connected = false;
+  vi.mocked(invoke).mockImplementation(async (command, args) => {
+    if (command === "db_get_tasks") return structuredClone(persisted);
+    if (command === "check_files_exist") {
+      const { paths } = args as { paths: string[] };
+      return paths.map((path) => path !== externalFile || connected);
+    }
+    if (command === "db_delete_tasks") {
+      const { ids } = args as { ids: string[] };
+      persisted = persisted.filter((task) => !ids.includes(task.id));
+    }
+    if (command === "db_delete_task") {
+      const { id } = args as { id: string };
+      persisted = persisted.filter((task) => task.id !== id);
+    }
+  });
+
+  const ids = ["archive", "video"];
+  const store = await readyStore();
+  expect(store.tasks.map(({ id }) => id)).toEqual(ids);
+  expect(store.tasks.every(({ status }) => status === "completed")).toBe(true);
+  expect(persisted.map(({ id }) => id)).toEqual(ids);
+
+  connected = true;
+  await store.loadTasks();
+  expect(store.tasks.map(({ id }) => id)).toEqual(ids);
+  expect(persisted.map(({ id }) => id)).toEqual(ids);
+  // Loading history must neither probe potentially slow drives nor mutate persisted records.
+  expect(invoke).not.toHaveBeenCalledWith("check_files_exist", expect.anything());
+  expect(invoke).not.toHaveBeenCalledWith("db_delete_tasks", expect.anything());
+  expect(invoke).not.toHaveBeenCalledWith("db_delete_task", expect.anything());
+
+  await store.removeTask("archive");
+  expect(store.tasks.map(({ id }) => id)).toEqual(["video"]);
+  expect(persisted.map(({ id }) => id)).toEqual(["video"]);
+  expect(invoke).toHaveBeenCalledWith("db_delete_task", { id: "archive" });
+  expect(invoke).not.toHaveBeenCalledWith("delete_task_output_file", expect.anything());
+});
+
+test("refused output deletion keeps the task and record-only removal never deletes the file", async () => {
+  const store = await readyStore();
+  store.tasks.push(
+    { ...createTask("first", "completed"), outputFile: "video.mp4" },
+    { ...createTask("second", "completed"), outputFile: "video.mp4" },
+  );
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "delete_task_output_file") throw "err_shared_output_file";
+  });
+  await expect(store.removeTask("second", true)).rejects.toBe("err_shared_output_file");
+  expect(store.tasks.map(({ id }) => id)).toEqual(["first", "second"]);
+  expect(invoke).toHaveBeenCalledWith("delete_task_output_file", { id: "second" });
+  expect(invoke).not.toHaveBeenCalledWith("db_delete_task", expect.anything());
+
+  vi.mocked(invoke).mockClear();
+  await store.removeTask("second");
+  expect(store.tasks.map(({ id }) => id)).toEqual(["first"]);
+  expect(invoke).not.toHaveBeenCalledWith("delete_task_output_file", expect.anything());
+  expect(invoke).toHaveBeenLastCalledWith("db_delete_task", { id: "second" });
+
+  vi.mocked(invoke).mockResolvedValue(undefined);
+  await store.removeTask("first", true);
+  expect(invoke).toHaveBeenCalledWith("delete_task_output_file", { id: "first" });
+  expect(invoke).toHaveBeenLastCalledWith("db_delete_task", { id: "first" });
+  expect(store.tasks).toHaveLength(0);
+});
+
 test("re-downloading preserves completed history and sends its clone through the queue", async () => {
   const store = await readyStore();
   store.tasks.push(createTask("history", "completed"));

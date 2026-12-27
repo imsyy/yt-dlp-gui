@@ -283,3 +283,28 @@ test("queues the original processing arguments even when fields change during FF
     undefined,
   );
 });
+
+test("a missing capped video selection cannot submit an unrestricted download", async () => {
+  const warning = vi.fn();
+  vi.stubGlobal("window", { $message: { warning } });
+  const item = createItem({
+    downloadMode: "video",
+    standardVideoQuality: { maxHeight: 1080, preferredCodec: "all", manualSelection: false },
+  });
+  try {
+    expect(await useDownloadLauncher().launchDownload(item)).toBe("failed");
+    expect(warning).toHaveBeenCalledWith("detail.standardQualityNoMatch");
+    expect(addTask).not.toHaveBeenCalled();
+    item.downloadMode = "audio";
+    item.selectedAudioFormat = "audio-only";
+    expect(await useDownloadLauncher().launchDownload(item)).toBe("started");
+    expect(addTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ downloadMode: "audio", audioFormat: "audio-only" }),
+      }),
+      undefined,
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

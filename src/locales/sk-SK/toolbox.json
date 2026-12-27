@@ -135,6 +135,8 @@
     "viewSource": "Zobraziť zdrojový kód na GitHub-e"
   },
   "channelArchive": {
+    "reorderChannel": "Presuňte {name} (potiahnite alebo použite ↑/↓)",
+    "resetChannelOrder": "Obnoviť poradie kanálov",
     "markDownloaded": "Označiť ako stiahnuté",
     "unmarkDownloaded": "Zrušiť označenie",
     "markedDownloaded": "Ručne označené ako stiahnuté",

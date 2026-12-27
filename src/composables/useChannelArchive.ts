@@ -70,7 +70,22 @@ export const useChannelArchive = () => {
   const settingStore = useSettingStore();
   const videoStore = useVideoStore();
 
-  const channels = ref<ChannelRecord[]>([]);
+  const channelRecords = ref<ChannelRecord[]>([]);
+  const channels = computed(() => {
+    const order = settingStore.channelArchiveOrder;
+    if (!order) return channelRecords.value;
+    const byId = new Map(channelRecords.value.map((channel) => [channel.id, channel]));
+    const ordered: ChannelRecord[] = [];
+    for (const id of order) {
+      const channel = byId.get(id);
+      if (channel) {
+        ordered.push(channel);
+        byId.delete(id);
+      }
+    }
+    return [...ordered, ...byId.values()];
+  });
+  const hasCustomOrder = computed(() => settingStore.channelArchiveOrder !== null);
   const channelsLoading = ref(false);
   const activeChannelId = ref<string | null>(null);
   const activeChannel = computed(
@@ -178,20 +193,49 @@ export const useChannelArchive = () => {
     }
   };
 
-  /** 读取归档频道列表，并保证当前选中项始终有效 */
+  /** 读取归档频道列表，保留手动顺序与当前选中项 */
+  let channelLoadGeneration = 0;
   const loadChannels = async () => {
+    const generation = ++channelLoadGeneration;
+    const isCurrent = () => generation === channelLoadGeneration && !archiveDisposed;
     channelsLoading.value = true;
     try {
       const list = await invoke<ChannelRecord[]>("channel_list");
-      channels.value = list;
+      if (!isCurrent()) return;
+      channelRecords.value = list;
+      const order = settingStore.channelArchiveOrder;
+      if (order) {
+        // 清理已删除的 ID，按默认顺序将新增频道追加到末尾。
+        const ids = channels.value.map((channel) => channel.id);
+        if (ids.length !== order.length || ids.some((id, index) => id !== order[index])) {
+          settingStore.channelArchiveOrder = ids;
+        }
+      }
       if (!list.some((channel) => channel.id === activeChannelId.value)) {
-        activeChannelId.value = list[0]?.id ?? null;
+        activeChannelId.value = channels.value[0]?.id ?? null;
       }
     } catch (error: unknown) {
-      showErrorDialog(String(error));
+      if (isCurrent()) showErrorDialog(String(error));
     } finally {
-      channelsLoading.value = false;
+      if (isCurrent()) channelsLoading.value = false;
     }
+  };
+
+  /** 只保存确实发生变化的顺序，不改变当前频道 */
+  const moveChannel = (sourceId: string, targetId: string, before: boolean) => {
+    if (channelsLoading.value || sourceId === targetId) return;
+    const ids = channels.value.map((channel) => channel.id);
+    const sourceIndex = ids.indexOf(sourceId);
+    if (sourceIndex === -1 || !ids.includes(targetId)) return;
+    ids.splice(sourceIndex, 1);
+    ids.splice(ids.indexOf(targetId) + (before ? 0 : 1), 0, sourceId);
+    if (ids.some((id, index) => id !== channels.value[index]?.id)) {
+      settingStore.channelArchiveOrder = ids;
+    }
+  };
+
+  const resetChannelOrder = () => {
+    settingStore.channelArchiveOrder = null;
   };
 
   /** 切换当前频道 */
@@ -414,6 +458,9 @@ export const useChannelArchive = () => {
   return {
     channels,
     channelsLoading,
+    hasCustomOrder,
+    moveChannel,
+    resetChannelOrder,
     activeChannel,
     activeChannelId,
     videos,

@@ -77,6 +77,7 @@
     "audioOnly": "오디오만",
     "videoOnly": "영상만",
     "defaultQuality": "기본 화질",
+    "standardQualityNoMatch": "{height}p 이하의 동영상 형식이 선택되지 않았습니다. 형식을 직접 선택하거나 기본값을 변경한 후 다시 분석하세요.",
     "unknownVideo": "알 수 없는 영상",
     "end": "끝",
     "estimatedSize": "예상 크기:",

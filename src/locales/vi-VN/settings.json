@@ -48,6 +48,7 @@
     "language": "Ngôn ngữ",
     "langAuto": "Theo hệ thống",
     "downloadOptions": "Tùy chọn tải xuống",
+    "standardMaxQualityHint": "Ở chế độ tiêu chuẩn, tự động chọn độ phân giải cao nhất trong danh sách không vượt quá giới hạn này cho video riêng lẻ mới. Vẫn có thể chọn định dạng thủ công.",
     "proxy": "Proxy",
     "proxyPlaceholder": "vd: http://127.0.0.1:7890",
     "proxyDesc": "Chuyển tiếp tải xuống qua máy chủ proxy. Địa chỉ và cổng là bắt buộc.",

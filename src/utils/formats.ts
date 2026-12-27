@@ -1,4 +1,9 @@
-import type { VideoFormat } from "@/types";
+import type { PendingItem, VideoFormat } from "@/types";
+
+export const VIDEO_QUALITY_OPTIONS = [2160, 1440, 1080, 720, 480, 360].map((height) => ({
+  label: `${height}p`,
+  value: height,
+}));
 
 export const getCodecKey = (codec?: string | null): string => {
   const normalized = codec?.toLowerCase() || "unknown";
@@ -15,6 +20,53 @@ export const getCodecKey = (codec?: string | null): string => {
   if (/^(ac-3|ac3)/.test(normalized)) return "ac3";
   return normalized.split(".")[0] || "unknown";
 };
+
+/** 画质按短边计算；仅有高度时保守使用高度，未知高度不自动选择。 */
+export const getVideoQualityResolution = (
+  height?: number | null,
+  width?: number | null,
+): number | null => {
+  if (height == null || !Number.isFinite(height) || height <= 0) return null;
+  return width != null && Number.isFinite(width) && width > 0 ? Math.min(height, width) : height;
+};
+
+/** 先选择不超过画质上限的最高分辨率，再应用编码偏好。 */
+export const selectVideoFormatWithinQuality = (
+  formats: VideoFormat[],
+  maxHeight: number,
+  preferredCodec: string,
+): string => {
+  let best: VideoFormat | undefined;
+  let bestResolution = 0;
+  for (const format of formats) {
+    const resolution = getVideoQualityResolution(format.height, format.width);
+    if (resolution == null || !(resolution <= maxHeight)) continue;
+    if (
+      !best ||
+      resolution > bestResolution ||
+      (resolution === bestResolution &&
+        getCodecKey(format.vcodec) === preferredCodec &&
+        getCodecKey(best.vcodec) !== preferredCodec)
+    ) {
+      best = format;
+      bestResolution = resolution;
+    }
+  }
+  return best?.format_id ?? "";
+};
+
+/** 无匹配画质时不能回退到不受限制的自动下载；手动选择及纯音频下载仍然可用。 */
+export const hasMissingStandardVideoSelection = (item: PendingItem): boolean =>
+  Boolean(
+    item.standardVideoQuality &&
+    !item.isPlaylist &&
+    item.downloadMode !== "audio" &&
+    !item.extractAudio &&
+    item.recodeFormat !== "m4a" &&
+    (item.downloadMode === "video" || item.videoFormats.length || !item.audioFormats.length) &&
+    (!item.selectedVideoFormat ||
+      !item.videoFormats.some((format) => format.format_id === item.selectedVideoFormat)),
+  );
 
 const CODEC_LABELS: Record<string, string> = {
   h264: "H.264",

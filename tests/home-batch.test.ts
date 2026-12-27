@@ -3,8 +3,10 @@ import { createRenderer, getCurrentInstance, h, ssrContextKey } from "vue";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { createPinia, disposePinia } from "pinia";
 import Home from "@/pages/Home.vue";
+import ChannelArchive from "@/pages/toolbox/ChannelArchive.vue";
+import { useArchiveBatchStore } from "@/stores/archiveBatch";
 import { usePendingStore } from "@/stores/pending";
-import type { FetchedVideoData, HomeDownloadBehavior } from "@/types";
+import type { ChannelVideoRecord, FetchedVideoData, HomeDownloadBehavior } from "@/types";
 
 const {
   settings,
@@ -36,7 +38,8 @@ const {
   message: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({ readText }));
+vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({ readText, writeText: vi.fn() }));
+vi.mock("@/composables/useChannelArchive", () => ({ useChannelArchive: () => ({}) }));
 vi.mock("@/stores/setting", () => ({ useSettingStore: () => settings }));
 vi.mock("@/stores/video", () => ({ useVideoStore: () => ({ fetching: false, fetchVideoInfo }) }));
 vi.mock("@/stores/history", () => ({
@@ -45,6 +48,7 @@ vi.mock("@/stores/history", () => ({
 vi.mock("@/composables/useDownloadLauncher", () => ({
   useDownloadLauncher: () => ({ createPreparingTask, markPreparationError, launchDownload }),
 }));
+vi.mock("@/locales", () => ({ default: { global: { t: (key: string) => key } } }));
 vi.mock("vue-i18n", () => ({
   useI18n: () => ({ t: (key: string, params?: object) => ({ key, params }), tm: () => [] }),
 }));
@@ -67,6 +71,12 @@ interface HomeState {
   batchParsing: boolean;
   handleBatchSearch: () => Promise<void>;
   handlePaste: () => Promise<void>;
+  stageArchiveBatch: () => void;
+  discardArchiveBatch: () => void;
+}
+
+interface ArchiveState {
+  sendBatchToDownload: (videos: ChannelVideoRecord[]) => void;
 }
 
 let unmount: (() => void) | undefined;
@@ -111,12 +121,21 @@ const mountHome = async (behavior: HomeDownloadBehavior = "pending") => {
       return null;
     },
   };
+  let archive!: ArchiveState;
+  const Archive = {
+    ...ChannelArchive,
+    render: () => {
+      archive = (getCurrentInstance() as unknown as { setupState: ArchiveState }).setupState;
+      return null;
+    },
+  };
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: "/", name: "home", component: Component },
       { path: "/pending", name: "pending", component: { render: () => null } },
       { path: "/downloads", name: "downloads", component: { render: () => null } },
+      { path: "/archive", name: "toolbox-channel", component: Archive },
     ],
   });
   const app = renderer.createApp({ render: () => h(RouterView) });
@@ -130,13 +149,30 @@ const mountHome = async (behavior: HomeDownloadBehavior = "pending") => {
     app.unmount();
     disposePinia(pinia);
   };
-  return { state, router, pending: usePendingStore(pinia) };
+  const sendArchive = async (urls: string[]) => {
+    await router.push({ name: "toolbox-channel" });
+    await settle();
+    archive.sendBatchToDownload(urls.map((url) => ({ url }) as ChannelVideoRecord));
+    await settle();
+  };
+  return {
+    get state() {
+      return state;
+    },
+    router,
+    pending: usePendingStore(pinia),
+    archiveBatch: useArchiveBatchStore(pinia),
+    sendArchive,
+  };
 };
 
 beforeEach(() => {
   vi.resetAllMocks();
   settings.homeMode = "batch";
-  vi.stubGlobal("window", { $message: message });
+  vi.stubGlobal("window", {
+    $message: message,
+    $dialog: { warning: vi.fn(({ onPositiveClick }) => onPositiveClick()) },
+  });
   createPreparingTask.mockImplementation(async (url: string) => url);
   launchDownload.mockResolvedValue("started");
 });
@@ -239,4 +275,83 @@ test("Quick partial failure still routes to Downloads and marks failed preparati
   expect(markPreparationError).toHaveBeenCalledExactlyOnceWith(failed);
   expect(launchDownload).toHaveBeenCalledTimes(1);
   expect(pending.items).toHaveLength(0);
+});
+
+const archiveLinks = (count: number): string[] =>
+  Array.from({ length: count }, (_, i) => `https://example.com/archive/${i}`);
+
+test("Archive Send stages at most 50 URLs, retains the rest across navigation, and never starts parsing on its own", async () => {
+  const home = await mountHome();
+  const links = archiveLinks(51);
+  home.state.batchInput = added;
+  await home.sendArchive([...links, links[0], added]);
+
+  expect(home.router.currentRoute.value.query).toEqual({});
+  expect(home.state.batchInput.split("\n")).toEqual([added, ...links.slice(0, 49)]);
+  expect(home.archiveBatch.remaining).toBe(2);
+  expect(fetchVideoInfo).not.toHaveBeenCalled();
+
+  fetchVideoInfo.mockImplementation(async (url: string) => media(url));
+  await home.state.handleBatchSearch();
+  await settle();
+  expect(home.router.currentRoute.value.name).toBe("pending");
+  expect(home.pending.items).toHaveLength(50);
+
+  // The original archive URLs are not appended twice when the selection is sent again.
+  await home.sendArchive([...links, links[49]]);
+  expect(home.state.batchInput.split("\n")).toEqual(links.slice(49));
+  expect(home.archiveBatch.remaining).toBe(0);
+  expect(fetchVideoInfo).toHaveBeenCalledTimes(50);
+
+  await home.state.handleBatchSearch();
+  expect(home.pending.items.map((item) => item.url)).toEqual([added, ...links]);
+});
+
+test("Archive batch retries failed staged URLs without duplicating successful entries or manually submitted remaining URLs", async () => {
+  const home = await mountHome();
+  const links = archiveLinks(52);
+  await home.sendArchive(links);
+  expect(home.state.batchInput.split("\n")).toEqual(links.slice(0, 50));
+
+  fetchVideoInfo.mockImplementation(async (url: string) => (url === links[2] ? null : media(url)));
+  await home.state.handleBatchSearch();
+  expect(home.state.batchInput).toBe(links[2]);
+  expect(home.archiveBatch.remaining).toBe(2);
+
+  // A remaining archive URL can also arrive manually; submitting it removes it from the backlog.
+  home.state.batchInput += `\n${links[51]}`;
+  fetchVideoInfo.mockImplementation(async (url: string) => media(url));
+  await home.state.handleBatchSearch();
+  await settle();
+  expect(home.archiveBatch.remaining).toBe(1);
+  await home.router.push({ name: "home" });
+  await settle();
+
+  home.state.stageArchiveBatch();
+  expect(home.state.batchInput).toBe(links[50]);
+  expect(home.archiveBatch.remaining).toBe(0);
+  await home.state.handleBatchSearch();
+  expect(home.pending.items).toHaveLength(52);
+  expect(new Set(home.pending.items.map((item) => item.url)).size).toBe(52);
+});
+
+test("An exactly full batch preserves the manual draft and lets the user discard only the archive remainder", async () => {
+  const home = await mountHome();
+  const manual = archiveLinks(50).join("\n");
+  home.state.batchInput = manual;
+  await home.sendArchive([added]);
+  expect(home.archiveBatch.stageCount).toBe(0);
+  expect(home.archiveBatch.remaining).toBe(1);
+  expect(home.state.batchInput).toBe(manual);
+  home.state.stageArchiveBatch();
+  expect(home.state.batchInput).toBe(manual);
+  home.state.discardArchiveBatch();
+  expect(home.archiveBatch.remaining).toBe(0);
+  expect(home.state.batchInput).toBe(manual);
+
+  home.state.batchInput = "";
+  await home.sendArchive(archiveLinks(50));
+  expect(home.state.batchInput).toBe(manual);
+  expect(home.archiveBatch.remaining).toBe(0);
+  expect(fetchVideoInfo).not.toHaveBeenCalled();
 });

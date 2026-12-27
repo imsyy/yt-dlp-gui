@@ -48,6 +48,7 @@
     "language": "言語",
     "langAuto": "システムに従う",
     "downloadOptions": "ダウンロード設定",
+    "standardMaxQualityHint": "標準モードで新しい単体動画を解析するとき、この上限以下で一覧にある最高解像度を自動選択します。形式は手動でも選べます。",
     "proxy": "プロキシ",
     "proxyPlaceholder": "例: http://127.0.0.1:7890",
     "proxyDesc": "ダウンロードをプロキシサーバー経由で転送します。アドレスとポートは必須です。",

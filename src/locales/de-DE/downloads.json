@@ -77,6 +77,7 @@
     "audioOnly": "Nur Audio",
     "videoOnly": "Nur Video",
     "defaultQuality": "Standardqualität",
+    "standardQualityNoMatch": "Kein Videoformat mit {height}p oder weniger ausgewählt. Wählen Sie ein Format manuell oder ändern Sie die Vorgabe und analysieren Sie erneut.",
     "unknownVideo": "Unbekanntes Video",
     "end": "Ende",
     "estimatedSize": "Geschätzte Größe:",

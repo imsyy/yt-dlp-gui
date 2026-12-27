@@ -1,20 +1,12 @@
 <script setup lang="ts">
 import { useSettingStore } from "@/stores/setting";
 import { useI18n } from "vue-i18n";
+import { VIDEO_QUALITY_OPTIONS } from "@/utils/formats";
 import DownloadDirCard from "@/components/DownloadDirCard.vue";
 
 const show = defineModel<boolean>("show", { required: true });
 const settingStore = useSettingStore();
 const { t } = useI18n();
-
-const qualityOptions = [
-  { label: "2160p", value: 2160 },
-  { label: "1440p", value: 1440 },
-  { label: "1080p", value: 1080 },
-  { label: "720p", value: 720 },
-  { label: "480p", value: 480 },
-  { label: "360p", value: 360 },
-];
 
 const frameRateOptions = computed(() => [
   { label: t("common.default"), value: 0 },
@@ -78,7 +70,7 @@ const limitRateOptions = computed(() => [
         <n-text depth="3" class="option-label">{{ $t("home.maxQuality") }}</n-text>
         <n-select
           v-model:value="settingStore.quickMaxHeight"
-          :options="qualityOptions"
+          :options="VIDEO_QUALITY_OPTIONS"
           size="small"
           class="compact-select"
         />

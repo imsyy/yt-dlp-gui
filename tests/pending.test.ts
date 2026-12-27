@@ -10,6 +10,7 @@ import {
 import { createPendingItem, usePendingStore } from "@/stores/pending";
 import { getPlaylistDownloadOptions } from "@/utils/playlist";
 import { normalizeTaskParams } from "@/utils/taskParams";
+import { normalizeVideoFormat } from "@/utils/normalizer";
 import type { FetchedVideoData, VideoFormat } from "@/types";
 
 vi.mock("@/locales", () => ({ resolveLocale: () => "en-US", setI18nLocale: vi.fn() }));
@@ -530,4 +531,89 @@ test("named processing presets survive the existing settings persistence without
     customArgs: "--sleep-requests 3",
   });
   disposePinia(restored);
+});
+
+test("the opt-in standard quality cap ranks resolution before codec and never exceeds the cap", () => {
+  const settings = useSettingStore();
+  const source = {
+    ...data,
+    videoFormats: [
+      { ...format("4k"), vcodec: "vp9", height: 2160 },
+      { ...format("1080"), vcodec: "vp9", height: 1080 },
+      { ...format("720"), vcodec: "avc1", height: 720 },
+      { ...format("unknown"), vcodec: "avc1" },
+    ],
+  };
+  settings.preferredVideoCodec = "h264";
+  expect(createPendingItem(source).selectedVideoFormat).toBe("720");
+  settings.standardMaxHeight = 1080;
+  expect(createPendingItem(source).selectedVideoFormat).toBe("1080");
+  expect(createPendingItem(source, true).selectedVideoFormat).toBe("720");
+  expect(createPendingItem({ ...source, isPlaylist: true }).selectedVideoFormat).toBe("720");
+  source.videoFormats.push({ ...format("1080-h264"), vcodec: "avc1", height: 1080 });
+  expect(createPendingItem(source).selectedVideoFormat).toBe("1080-h264");
+  settings.standardMaxHeight = 900;
+  expect(createPendingItem(source).selectedVideoFormat).toBe("720");
+  settings.standardMaxHeight = 360;
+  expect(createPendingItem(source).selectedVideoFormat).toBe("");
+});
+
+test("refresh recalculates automatic quality from the original settings but retains valid manual selections", () => {
+  const settings = useSettingStore();
+  const store = usePendingStore();
+  settings.standardMaxHeight = 1080;
+  settings.preferredVideoCodec = "h264";
+  const high = { ...format("4k"), vcodec: "vp9", height: 2160 };
+  const hd = { ...format("1080"), vcodec: "vp9", height: 1080 };
+  const hdAvc = { ...hd, format_id: "1080-h264", vcodec: "avc1" };
+  const low = { ...format("720"), vcodec: "avc1", height: 720 };
+  const source = { ...data, videoFormats: [high, low] };
+  const id = store.add(source);
+  const item = store.activeItem!;
+  expect(item.selectedVideoFormat).toBe("720");
+
+  settings.standardMaxHeight = 360;
+  settings.preferredVideoCodec = "vp9";
+  store.refresh(id, { ...source, videoFormats: [high, hd, hdAvc, low] });
+  expect(item.selectedVideoFormat).toBe("1080-h264");
+
+  item.selectedVideoFormat = "4k";
+  item.standardVideoQuality!.manualSelection = true;
+  store.refresh(id, { ...source, videoFormats: [high, hd] });
+  expect(item.selectedVideoFormat).toBe("4k");
+  store.refresh(id, { ...source, videoFormats: [hd, low] });
+  expect(item.selectedVideoFormat).toBe("1080");
+  expect(item.standardVideoQuality?.manualSelection).toBe(false);
+  store.refresh(id, { ...source, videoFormats: [high] });
+  expect(item.selectedVideoFormat).toBe("");
+});
+
+test("standard quality uses the short edge for portrait videos without changing Quick selection", () => {
+  const settings = useSettingStore();
+  settings.standardMaxHeight = 1080;
+  settings.quickMaxHeight = 1080;
+  settings.preferredVideoCodec = "h264";
+  const portraitHigh = { ...format("portrait-1440"), height: 2560, width: 1440, vcodec: "avc1" };
+  const portrait1080 = { ...format("portrait-1080"), height: 1920, width: 1080, vcodec: "vp9" };
+  const portrait720 = { ...format("portrait-720"), height: 1280, width: 720, vcodec: "avc1" };
+  const landscape720 = { ...format("landscape-720"), height: 720, width: 1280, vcodec: "avc1" };
+  const unknownHeight = { ...format("unknown-height"), height: null, width: 1080, vcodec: "avc1" };
+  const invalidHeight = { ...unknownHeight, format_id: "invalid-height", height: Infinity };
+  const heightOnly = { ...format("height-only"), height: 480, width: null, vcodec: "avc1" };
+  const source = {
+    ...data,
+    videoFormats: [portraitHigh, portrait1080, portrait720, landscape720, unknownHeight],
+  };
+  const pending = usePendingStore();
+  const id = pending.add(source);
+  expect(pending.activeItem?.selectedVideoFormat).toBe("portrait-1080");
+  expect(createPendingItem(source, true).selectedVideoFormat).toBe("landscape-720");
+  pending.refresh(id, { ...source, videoFormats: [portraitHigh, portrait720, unknownHeight] });
+  expect(pending.activeItem?.selectedVideoFormat).toBe("portrait-720");
+  pending.refresh(id, { ...source, videoFormats: [portraitHigh, unknownHeight, invalidHeight] });
+  expect(pending.activeItem?.selectedVideoFormat).toBe("");
+  expect(
+    createPendingItem({ ...source, videoFormats: [heightOnly, unknownHeight] }).selectedVideoFormat,
+  ).toBe("height-only");
+  expect(normalizeVideoFormat(portrait1080).resolutionLabel).toBe("1080×1920");
 });

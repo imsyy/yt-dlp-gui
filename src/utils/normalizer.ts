@@ -1,5 +1,5 @@
 import type { NormalizedAudioFormat, NormalizedVideoFormat, VideoFormat } from "@/types";
-import { getCodecKey, getCodecLabel } from "./formats.ts";
+import { getCodecKey, getCodecLabel, getVideoQualityResolution } from "./formats.ts";
 
 /** 格式化文件大小为可读字符串（B / KB / MB / GB） */
 export const formatFileSize = (bytes: number): string => {
@@ -60,18 +60,20 @@ const getLanguageDisplayNames = (locale: string): Intl.DisplayNames | null => {
  */
 export const formatResolutionLabel = (
   height?: number | null,
-  _width?: number | null,
+  width?: number | null,
   unknownLabel = "Unknown resolution",
 ): string => {
-  if (!height) return unknownLabel;
-  if (height >= 4320) return `8K (${height}p)`;
-  if (height >= 2160) return `4K (${height}p)`;
-  if (height >= 1440) return `2K (${height}p)`;
-  if (height >= 1080) return `1080p`;
-  if (height >= 720) return `720p`;
-  if (height >= 480) return `480p`;
-  if (height >= 360) return `360p`;
-  return `${height}p`;
+  const resolution = getVideoQualityResolution(height, width);
+  if (resolution == null) return unknownLabel;
+  if (resolution !== height) return `${width}×${height}`;
+  if (resolution >= 4320) return `8K (${resolution}p)`;
+  if (resolution >= 2160) return `4K (${resolution}p)`;
+  if (resolution >= 1440) return `2K (${resolution}p)`;
+  if (resolution >= 1080) return `1080p`;
+  if (resolution >= 720) return `720p`;
+  if (resolution >= 480) return `480p`;
+  if (resolution >= 360) return `360p`;
+  return `${resolution}p`;
 };
 
 /**

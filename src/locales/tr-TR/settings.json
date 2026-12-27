@@ -57,6 +57,7 @@
     "language": "Dil",
     "langAuto": "Sistem",
     "downloadOptions": "İndirme Seçenekleri",
+    "standardMaxQualityHint": "Standart modda yeni tekil videolar için listedeki bu sınırı aşmayan en yüksek çözünürlüğü otomatik olarak seçer. Yine de elle biçim seçebilirsiniz.",
     "proxy": "Proxy",
     "proxyPlaceholder": "örn. http://127.0.0.1:7890",
     "proxyDesc": "İndirme isteklerini bir proxy sunucusu üzerinden yönlendirin. Adres ve bağlantı noktası gereklidir.",

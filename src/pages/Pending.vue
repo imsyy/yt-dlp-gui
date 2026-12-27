@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatFileSize } from "@/utils/format";
 import { estimateFileSize } from "@/utils/normalizer";
+import { hasMissingStandardVideoSelection } from "@/utils/formats";
 import { useVideoStore } from "@/stores/video";
 import { useSettingStore } from "@/stores/setting";
 import { usePendingStore } from "@/stores/pending";
@@ -16,6 +17,16 @@ const pendingStore = usePendingStore();
 const { launchDownload } = useDownloadLauncher();
 
 const activeItem = computed(() => pendingStore.activeItem);
+const missingVideoSelection = computed(
+  () => !!activeItem.value && hasMissingStandardVideoSelection(activeItem.value),
+);
+
+const handleVideoFormatChange = (value: string) => {
+  const item = activeItem.value;
+  if (!item) return;
+  item.selectedVideoFormat = value;
+  if (item.standardVideoQuality) item.standardVideoQuality.manualSelection = Boolean(value);
+};
 
 /**
  * 待下载页偏好型选项持久化
@@ -245,15 +256,25 @@ const handleDownload = async () => {
 
         <DownloadOptionsCard
           v-model:download-mode="activeItem.downloadMode"
-          v-model:selected-video-format="activeItem.selectedVideoFormat"
           v-model:selected-audio-format="activeItem.selectedAudioFormat"
+          :selected-video-format="activeItem.selectedVideoFormat"
+          :standard-max-height="activeItem.standardVideoQuality?.maxHeight"
           :is-playlist="activeItem.isPlaylist"
           :video-formats="activeItem.videoFormats"
           :extract-audio="activeItem.extractAudio"
           :audio-formats="activeItem.audioFormats"
           :video-info="activeItem.videoInfo as VideoInfo"
           class="section-card"
+          @update:selected-video-format="handleVideoFormatChange"
         />
+
+        <n-alert v-if="missingVideoSelection" type="warning" class="section-card">
+          {{
+            $t("detail.standardQualityNoMatch", {
+              height: activeItem.standardVideoQuality?.maxHeight,
+            })
+          }}
+        </n-alert>
 
         <SubtitleCard
           v-model:selected-subtitles="activeItem.selectedSubtitles"
@@ -292,7 +313,10 @@ const handleDownload = async () => {
 
         <DownloadBar
           :estimated-size-text="estimatedSizeText"
-          :disabled="activeItem.isPlaylist && !activeItem.selectedPlaylistItems.length"
+          :disabled="
+            missingVideoSelection ||
+            (activeItem.isPlaylist && !activeItem.selectedPlaylistItems.length)
+          "
           @download="handleDownload"
         />
       </div>

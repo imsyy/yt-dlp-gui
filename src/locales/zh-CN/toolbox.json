@@ -195,6 +195,8 @@
     "viewSource": "在 GitHub 查看源码"
   },
   "channelArchive": {
+    "reorderChannel": "调整 {name} 顺序（拖动或使用 ↑/↓ 键）",
+    "resetChannelOrder": "重置频道排序",
     "markDownloaded": "标记为已下载",
     "unmarkDownloaded": "取消已下载标记",
     "markedDownloaded": "已手动标记为下载完成",

@@ -7,7 +7,7 @@ use std::process::Stdio;
 use tauri::{AppHandle, Manager};
 
 use super::{
-    arguments::{build_download_args, requires_ffmpeg},
+    arguments::{build_download_args, requires_ffmpeg, should_verify_video_clip},
     model::{DownloadParams, DownloadProcessInfo, DownloadState},
     output::{spawn_completion_handler, spawn_output_reader},
 };
@@ -83,7 +83,7 @@ pub async fn start_download(
         map.insert(
             task_id.clone(),
             DownloadProcessInfo {
-                pid,
+                pid: Some(pid),
                 cancelled: false,
                 output_files: Vec::new(),
                 download_dir: params.download_dir.clone(),
@@ -115,6 +115,7 @@ pub async fn start_download(
         processes.clone(),
         child,
         [stdout_reader, stderr_reader],
+        should_verify_video_clip(&params),
     );
 
     Ok(())

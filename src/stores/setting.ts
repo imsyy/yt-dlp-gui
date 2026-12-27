@@ -128,6 +128,8 @@ export const useSettingStore = defineStore(
     };
 
     const defaultDownloadMode = ref<"default" | "video" | "audio">("default");
+    /** 标准下载新视频的默认画质上限，0 表示保留原有选择行为。 */
+    const standardMaxHeight = ref(0);
     /** 上次主动选择的编码筛选，仅用于初始化新解析任务。 */
     const preferredVideoCodec = ref("all");
     const preferredAudioCodec = ref("all");
@@ -204,6 +206,9 @@ export const useSettingStore = defineStore(
     /** 在任务栏显示下载进度 */
     const showTaskbarProgress = ref(true);
 
+    /** 归档频道的手动排序，null 表示保留默认顺序 */
+    const channelArchiveOrder = ref<string[] | null>(null);
+
     return {
       locale,
       themeMode,
@@ -246,6 +251,7 @@ export const useSettingStore = defineStore(
       removeProcessingPreset,
       getProcessingArgs,
       defaultDownloadMode,
+      standardMaxHeight,
       preferredVideoCodec,
       preferredAudioCodec,
       defaultEmbedSubs,
@@ -280,6 +286,7 @@ export const useSettingStore = defineStore(
       youtubePoToken,
       youtubeVisitorData,
       showTaskbarProgress,
+      channelArchiveOrder,
     };
   },
   {

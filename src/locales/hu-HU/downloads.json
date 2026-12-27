@@ -77,6 +77,7 @@
     "audioOnly": "Csak hang",
     "videoOnly": "Csak videó",
     "defaultQuality": "Alapértelmezett minőség",
+    "standardQualityNoMatch": "Nincs kiválasztva {height}p vagy kisebb felbontású videóformátum. Válasszon kézzel formátumot, vagy módosítsa az alapértéket, és elemezze újra.",
     "unknownVideo": "Ismeretlen videó",
     "end": "Vége",
     "estimatedSize": "Becsült méret:",

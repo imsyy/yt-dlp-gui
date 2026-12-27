@@ -77,6 +77,7 @@
     "audioOnly": "صوت فقط",
     "videoOnly": "فيديو فقط",
     "defaultQuality": "الجودة الافتراضية",
+    "standardQualityNoMatch": "لم يتم تحديد تنسيق فيديو بدقة {height}p أو أقل. اختر تنسيقًا يدويًا أو غيّر الإعداد الافتراضي وأعد التحليل.",
     "unknownVideo": "فيديو غير معروف",
     "end": "النهاية",
     "estimatedSize": "الحجم التقديري:",
