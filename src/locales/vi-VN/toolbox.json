@@ -135,6 +135,8 @@
     "viewSource": "Xem mã nguồn trên GitHub"
   },
   "channelArchive": {
+    "reorderChannel": "Sắp xếp lại {name} (kéo hoặc dùng ↑/↓)",
+    "resetChannelOrder": "Đặt lại thứ tự kênh",
     "markDownloaded": "Đánh dấu đã tải xuống",
     "unmarkDownloaded": "Bỏ đánh dấu",
     "markedDownloaded": "Được đánh dấu đã tải xuống thủ công",

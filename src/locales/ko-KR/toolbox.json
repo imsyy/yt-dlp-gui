@@ -135,6 +135,8 @@
     "viewSource": "GitHub에서 소스 보기"
   },
   "channelArchive": {
+    "reorderChannel": "{name} 순서 변경 (드래그 또는 ↑/↓)",
+    "resetChannelOrder": "채널 순서 초기화",
     "markDownloaded": "다운로드 완료로 표시",
     "unmarkDownloaded": "완료 표시 해제",
     "markedDownloaded": "수동으로 다운로드 완료 표시됨",

@@ -17,6 +17,9 @@ const goBack = () => goToolList(router);
 const {
   channels,
   channelsLoading,
+  hasCustomOrder,
+  moveChannel,
+  resetChannelOrder,
   activeChannel,
   activeChannelId,
   videos,
@@ -148,8 +151,11 @@ const confirmRemoveChannel = (channel: ChannelRecord) => {
         :channels="channels"
         :loading="channelsLoading"
         :active-id="activeChannelId"
+        :has-custom-order="hasCustomOrder"
         :enriching-ids="enrichingIds"
         @select="selectChannel"
+        @move="moveChannel"
+        @reset-order="resetChannelOrder"
         @open="openInBrowser($event.url)"
         @remove="confirmRemoveChannel"
       />

@@ -135,6 +135,8 @@
     "viewSource": "GitHub でソースを見る"
   },
   "channelArchive": {
+    "reorderChannel": "{name} を並べ替え（ドラッグまたは ↑/↓）",
+    "resetChannelOrder": "チャンネルの順序をリセット",
     "markDownloaded": "ダウンロード済みにする",
     "unmarkDownloaded": "済みマークを解除",
     "markedDownloaded": "手動でダウンロード済みに設定",

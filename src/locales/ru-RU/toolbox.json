@@ -195,6 +195,8 @@
     "viewSource": "Открыть исходники на GitHub"
   },
   "channelArchive": {
+    "reorderChannel": "Переместить {name} (перетащите или используйте ↑/↓)",
+    "resetChannelOrder": "Сбросить порядок каналов",
     "markDownloaded": "Отметить как скачанное",
     "unmarkDownloaded": "Снять отметку о загрузке",
     "markedDownloaded": "Вручную отмечено как скачанное",

@@ -135,6 +135,8 @@
     "viewSource": "GitHub'da kaynağı görüntüle"
   },
   "channelArchive": {
+    "reorderChannel": "{name} sırasını değiştir (sürükle veya ↑/↓ kullan)",
+    "resetChannelOrder": "Kanal sırasını sıfırla",
     "markDownloaded": "İndirildi olarak işaretle",
     "unmarkDownloaded": "İşareti kaldır",
     "markedDownloaded": "Elle indirildi olarak işaretlendi",
