@@ -96,6 +96,8 @@
     "err_exit_code": "Tiến trình thoát bất thường, mã thoát",
     "err_task_not_found": "Không tìm thấy tác vụ tải xuống",
     "err_delete_file": "Xóa tệp thất bại",
+    "err_shared_output_file": "Một tác vụ đã hoàn thành khác đang tham chiếu tệp này. Chỉ xóa bản ghi tác vụ.",
+    "err_output_file_check": "Không thể xác minh các tham chiếu tệp. Chỉ xóa bản ghi hoặc thử lại.",
     "err_app_data_dir": "Lấy thư mục dữ liệu ứng dụng thất bại",
     "err_create_dir": "Tạo thư mục thất bại",
     "err_proxy_config": "Lỗi cấu hình proxy",

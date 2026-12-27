@@ -96,6 +96,8 @@
     "err_exit_code": "プロセスが異常終了しました。終了コード",
     "err_task_not_found": "ダウンロードタスクが見つかりません",
     "err_delete_file": "ファイルの削除に失敗しました",
+    "err_shared_output_file": "他の完了済みタスクがこのファイルを参照しています。タスクの記録のみ削除してください。",
+    "err_output_file_check": "ファイルの参照を確認できませんでした。記録のみ削除するか、再試行してください。",
     "err_app_data_dir": "アプリデータディレクトリの取得に失敗しました",
     "err_create_dir": "ディレクトリの作成に失敗しました",
     "err_proxy_config": "プロキシの設定エラー",

@@ -97,6 +97,8 @@
     "err_exit_code": "进程异常退出，退出码",
     "err_task_not_found": "下载任务未找到",
     "err_delete_file": "删除文件失败",
+    "err_shared_output_file": "其他已完成任务引用了此文件，请仅移除任务记录。",
+    "err_output_file_check": "无法核实文件引用，请仅移除记录或重试。",
     "err_app_data_dir": "获取应用数据目录失败",
     "err_create_dir": "创建目录失败",
     "err_proxy_config": "代理配置错误",

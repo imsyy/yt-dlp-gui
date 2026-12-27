@@ -561,9 +561,15 @@ export const useDownloadStore = defineStore("download", () => {
    * 从列表中移除指定任务并从 SQLite 删除
    *
    * @param id 任务 ID
+   * @param deleteOutput 是否先删除已完成任务的输出文件
    */
-  const removeTask = async (id: string): Promise<void> => {
+  const removeTask = async (id: string, deleteOutput = false): Promise<void> => {
     const task = tasks.value.find((taskItem) => taskItem.id === id);
+    if (deleteOutput) {
+      await pendingWrites.get(id);
+      // 删除失败时保留记录，用户仍可选择只移除任务。
+      await invoke("delete_task_output_file", { id });
+    }
     await cancelTask(id);
     id = task?.id ?? id;
     const idx = tasks.value.findIndex((taskItem) => taskItem.id === id);
