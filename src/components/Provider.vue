@@ -31,6 +31,8 @@ import {
   dateZhCN,
   itIT,
   dateItIT,
+  heIL,
+  dateHeIL,
   ruRU,
   dateRuRU,
   enUS,
@@ -55,12 +57,14 @@ const { locale } = useI18n();
 const naiveLocale = computed(() => {
   if (locale.value.startsWith("zh")) return zhCN;
   if (locale.value.startsWith("it")) return itIT;
+  if (locale.value === "he-IL") return heIL;
   if (locale.value === "ru-RU") return ruRU;
   return enUS;
 });
 const naiveDateLocale = computed(() => {
   if (locale.value.startsWith("zh")) return dateZhCN;
   if (locale.value.startsWith("it")) return dateItIT;
+  if (locale.value === "he-IL") return dateHeIL;
   if (locale.value === "ru-RU") return dateRuRU;
   return dateEnUS;
 });

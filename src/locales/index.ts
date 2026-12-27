@@ -48,6 +48,13 @@ export const localeEntries: LocaleEntry[] = [
     match: (languageCandidate) => languageCandidate.startsWith("fr"),
   },
   {
+    code: "he-IL",
+    flag: "🇮🇱",
+    label: "עברית",
+    match: (languageCandidate) => /^(he|iw)(-|$)/i.test(languageCandidate),
+    rtl: true,
+  },
+  {
     code: "hu-HU",
     flag: "🇭🇺",
     label: "Magyar",
