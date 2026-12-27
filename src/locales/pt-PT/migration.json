@@ -1,0 +1,14 @@
+{
+  "migration": {
+    "title": "Dados antigos detetados",
+    "description": "Foram encontradas tarefas de transferência e histórico de análises de uma versão anterior. Queres migrá-los para a versão atual? Os dados antigos em cache são limpos automaticamente depois da migração.",
+    "tasksCount": "{n} tarefas de transferência",
+    "historyCount": "{n} entradas do histórico",
+    "migrateNow": "Migrar agora",
+    "migratingTasks": "A migrar as tarefas de transferência…",
+    "migratingHistory": "A migrar o histórico de análises…",
+    "failed": "A migração falhou: {message}",
+    "retry": "Tentar novamente",
+    "success": "Migração dos dados concluída"
+  }
+}

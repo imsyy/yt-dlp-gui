@@ -1,0 +1,42 @@
+{
+  "home": {
+    "slogan": "Cola o link de um vídeo e transfere-o logo",
+    "inputPlaceholder": "Introduz o URL do vídeo...",
+    "parse": "Analisar",
+    "pasteFromClipboard": "Colar",
+    "parseHistory": "Histórico",
+    "noHistory": "Ainda não há histórico",
+    "enterValidUrl": "Introduz um URL válido",
+    "standardMode": "Normal",
+    "batchMode": "Em lote",
+    "batchPlaceholder": "Cola um URL de vídeo por linha; os duplicados são removidos automaticamente\nCarrega em Ctrl + Enter para começar a analisar",
+    "parseBatch": "Analisar {count} URLs",
+    "batchEmpty": "Introduz pelo menos um URL válido",
+    "batchLimit": "É possível analisar até {count} URLs de cada vez",
+    "archiveRemaining": "URLs do arquivo em falta: {count} (só nesta sessão)",
+    "archiveStageNext": "Adicionar até {count} URLs",
+    "archiveDiscardConfirm": "Descartar os {count} URLs do arquivo em falta?",
+    "batchPasted": "Foram detetados {count} URLs na área de transferência",
+    "fastPlaylistAnalysis": "Análise rápida de listas de reprodução",
+    "fastPlaylistAnalysisHint": "Lista as entradas sem verificar os formatos e as legendas de cada vídeo. Os vídeos individuais continuam a ser analisados por completo.",
+    "fastPlaylistOverview": "Isto é uma visão geral da lista de reprodução. As transferências escolhem os formatos automaticamente, a menos que haja opções detalhadas disponíveis. Usa Atualizar, acima, para analisar os formatos e as legendas da lista de reprodução.",
+    "playlistIncomplete": "A análise da lista de reprodução ficou incompleta. Só é possível transferir as entradas que foram analisadas.",
+    "batchWithIncompletePlaylists": "Análise em lote: {succeeded} completas, {partial} lista(s) de reprodução parcial(ais), {failed} com falha.",
+    "batchComplete": "Análise em lote concluída: {succeeded} com sucesso, {failed} com falha",
+    "batchAllFailed": "A análise de todos os URLs falhou",
+    "pendingBehavior": "Abrir as opções pendentes depois de analisar",
+    "quickBehavior": "Transferir logo com as opções predefinidas",
+    "quickSettings": "Definições da transferência rápida",
+    "quickPrepareFailed": "Falha ao obter as informações do vídeo",
+    "maxQuality": "Qualidade máxima",
+    "quickPreferredFps": "Taxa de fotogramas preferida",
+    "tips": [
+      "Tens problemas com as transferências? Vai às Definições para configurar os cookies ou atualizar o yt-dlp",
+      "Suporta milhares de sites, incluindo YouTube, Bilibili, Twitter, etc.",
+      "Escolhe o modo só vídeo ou só áudio para transferir o que precisas",
+      "Define uma pasta de transferência antes de transferir",
+      "No YouTube, recomenda-se instalar o runtime Deno para obter a lista completa de formatos",
+      "Usa as teclas Cima/Baixo do teclado para percorrer o histórico de análises"
+    ]
+  }
+}

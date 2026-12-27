@@ -74,8 +74,15 @@ export const localeEntries: LocaleEntry[] = [
   {
     code: "pt-BR",
     flag: "🇧🇷",
-    label: "Português",
-    match: (languageCandidate) => languageCandidate.startsWith("pt"),
+    label: "Português (Brasil)",
+    match: (languageCandidate) =>
+      languageCandidate.startsWith("pt") && !languageCandidate.startsWith("pt-PT"),
+  },
+  {
+    code: "pt-PT",
+    flag: "🇵🇹",
+    label: "Português (Portugal)",
+    match: (languageCandidate) => languageCandidate.startsWith("pt-PT"),
   },
   {
     code: "ru-RU",

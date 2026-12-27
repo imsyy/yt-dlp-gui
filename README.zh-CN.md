@@ -163,7 +163,7 @@ yt-dlp-gui --url "https://example.com/video" \
 | UI 组件 | [Naive UI](https://www.naiveui.com/) |
 | 状态管理 | [Pinia](https://pinia.vuejs.org/) + 持久化 |
 | 构建工具 | [Vite](https://vitejs.dev/) |
-| 国际化 | [Vue I18n](https://vue-i18n.intlify.dev/) — ar-EG、de-DE、en-US、es-ES、fr-FR、hu-HU、it-IT、ja-JP、ko-KR、pt-BR、ru-RU、sk-SK、tr-TR、uk-UA、vi-VN、zh-CN、zh-TW |
+| 国际化 | [Vue I18n](https://vue-i18n.intlify.dev/) — ar-EG、de-DE、en-US、es-ES、fr-FR、hu-HU、it-IT、ja-JP、ko-KR、pt-BR、pt-PT、ru-RU、sk-SK、tr-TR、uk-UA、vi-VN、zh-CN、zh-TW |
 
 ## 开发
 
