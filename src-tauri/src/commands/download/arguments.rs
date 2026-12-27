@@ -600,7 +600,8 @@ fn append_output_args(args: &mut Vec<String>, params: &DownloadParams) {
         .output_template
         .as_deref()
         .filter(|s| !s.is_empty())
-        .unwrap_or("%(title).200s.%(ext)s");
+        // Match DEFAULT_OUTPUT_TEMPLATE in src/utils/output-template.ts.
+        .unwrap_or("%(title).200s [%(id)s].%(ext)s");
     // Different selected streams can share an extension. A format suffix keeps
     // separate files from overwriting or being mistaken for an existing download.
     let template = if params.no_merge && params.download_mode == "default" {
@@ -642,20 +643,27 @@ mod output_arg_tests {
     }
 
     #[test]
-    fn empty_template_uses_relative_default() {
-        let mut args = Vec::new();
-        append_output_args(
-            &mut args,
-            &DownloadParams {
-                download_dir: "/downloads".into(),
-                output_template: Some(String::new()),
-                ..Default::default()
-            },
-        );
-        assert_eq!(
-            args,
-            ["--paths", "home:/downloads", "-o", "%(title).200s.%(ext)s"]
-        );
+    fn missing_or_empty_template_uses_id_bearing_default() {
+        for template in [None, Some(String::new())] {
+            let mut args = Vec::new();
+            append_output_args(
+                &mut args,
+                &DownloadParams {
+                    download_dir: "/downloads".into(),
+                    output_template: template,
+                    ..Default::default()
+                },
+            );
+            assert_eq!(
+                args,
+                [
+                    "--paths",
+                    "home:/downloads",
+                    "-o",
+                    "%(title).200s [%(id)s].%(ext)s"
+                ]
+            );
+        }
     }
 
     #[test]
