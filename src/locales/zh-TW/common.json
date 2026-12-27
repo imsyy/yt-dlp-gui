@@ -96,6 +96,8 @@
     "err_exit_code": "處理程序異常結束，結束碼",
     "err_task_not_found": "下載任務未找到",
     "err_delete_file": "刪除檔案失敗",
+    "err_shared_output_file": "其他已完成的任務引用了此檔案，請僅移除任務記錄。",
+    "err_output_file_check": "無法核實檔案引用，請僅移除記錄或重試。",
     "err_app_data_dir": "取得應用程式資料目錄失敗",
     "err_create_dir": "建立目錄失敗",
     "err_proxy_config": "代理設定錯誤",

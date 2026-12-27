@@ -96,6 +96,8 @@
     "err_exit_code": "Le processus s'est terminé anormalement, code de sortie",
     "err_task_not_found": "Tâche de téléchargement introuvable",
     "err_delete_file": "Échec de la suppression du fichier",
+    "err_shared_output_file": "Une autre tâche terminée fait référence à ce fichier. Supprimez uniquement l'entrée de la tâche.",
+    "err_output_file_check": "Impossible de vérifier les références au fichier. Supprimez uniquement l'entrée ou réessayez.",
     "err_app_data_dir": "Échec de l'obtention du dossier de données de l'application",
     "err_create_dir": "Échec de la création du dossier",
     "err_proxy_config": "Erreur de configuration du proxy",

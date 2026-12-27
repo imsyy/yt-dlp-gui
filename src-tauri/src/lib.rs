@@ -116,7 +116,7 @@ pub fn run() {
             commands::start_download,
             commands::cancel_download,
             commands::check_files_exist,
-            commands::delete_file,
+            commands::delete_task_output_file,
             commands::tool_download_thumbnail,
             commands::tool_save_thumbnail,
             commands::tool_download_subtitles,

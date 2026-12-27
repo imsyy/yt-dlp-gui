@@ -338,6 +338,33 @@ test("removing a task waits for older writes and cannot recreate an orphaned row
   expect(invoke).toHaveBeenLastCalledWith("db_delete_task", { id: "remove" });
 });
 
+test("refused output deletion keeps the task and record-only removal never deletes the file", async () => {
+  const store = await readyStore();
+  store.tasks.push(
+    { ...createTask("first", "completed"), outputFile: "video.mp4" },
+    { ...createTask("second", "completed"), outputFile: "video.mp4" },
+  );
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "delete_task_output_file") throw "err_shared_output_file";
+  });
+  await expect(store.removeTask("second", true)).rejects.toBe("err_shared_output_file");
+  expect(store.tasks.map(({ id }) => id)).toEqual(["first", "second"]);
+  expect(invoke).toHaveBeenCalledWith("delete_task_output_file", { id: "second" });
+  expect(invoke).not.toHaveBeenCalledWith("db_delete_task", expect.anything());
+
+  vi.mocked(invoke).mockClear();
+  await store.removeTask("second");
+  expect(store.tasks.map(({ id }) => id)).toEqual(["first"]);
+  expect(invoke).not.toHaveBeenCalledWith("delete_task_output_file", expect.anything());
+  expect(invoke).toHaveBeenLastCalledWith("db_delete_task", { id: "second" });
+
+  vi.mocked(invoke).mockResolvedValue(undefined);
+  await store.removeTask("first", true);
+  expect(invoke).toHaveBeenCalledWith("delete_task_output_file", { id: "first" });
+  expect(invoke).toHaveBeenLastCalledWith("db_delete_task", { id: "first" });
+  expect(store.tasks).toHaveLength(0);
+});
+
 test("re-downloading preserves completed history and sends its clone through the queue", async () => {
   const store = await readyStore();
   store.tasks.push(createTask("history", "completed"));

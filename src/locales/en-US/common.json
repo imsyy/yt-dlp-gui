@@ -97,6 +97,8 @@
     "err_exit_code": "Process exited abnormally, exit code",
     "err_task_not_found": "Download task not found",
     "err_delete_file": "Failed to delete file",
+    "err_shared_output_file": "Another completed task refers to this file. Remove the task record only.",
+    "err_output_file_check": "Could not verify the file references. Remove the record only or try again.",
     "err_app_data_dir": "Failed to get app data directory",
     "err_create_dir": "Failed to create directory",
     "err_proxy_config": "Proxy configuration error",
