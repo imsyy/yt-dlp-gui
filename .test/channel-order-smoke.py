@@ -1,0 +1,124 @@
+import json
+import os
+import shutil
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parent
+chrome = os.environ.get("CHROME_BINARY") or shutil.which("google-chrome")
+if not chrome:
+    chrome = root.parent.parent / "ydl-browser-test-155/chrome-linux64/chrome"
+url = "http://127.0.0.1:15755/.test/channel-order-smoke.html"
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=str(chrome), headless=True, args=["--no-sandbox"])
+    page = browser.new_page(viewport={"width":800,"height":600})
+    errors=[]
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    try:
+        page.goto(url)
+        rows = page.locator("[data-channel-id]")
+        page.wait_for_function("document.querySelectorAll('[data-channel-id]').length === 3", timeout=20000)
+        def ids(): return rows.evaluate_all("(els)=>els.map(x=>x.dataset.channelId)")
+        def active(): return page.locator("[data-channel-id].is-active").get_attribute("data-channel-id")
+        def order(): return page.evaluate("window.getOrder()")
+        def handle(id): return page.locator(f"[data-channel-id='{id}'] .channel-drag-handle")
+        def refresh(nextids):
+            page.evaluate("(ids)=>window.setChannels(ids)",nextids)
+            page.wait_for_function("(ids)=>{const got=[...document.querySelectorAll('[data-channel-id]')].map(e=>e.dataset.channelId);return ids.every(x=>got.includes(x))&&got.length===ids.length&&!document.querySelector('.channel-list-card .n-spin-body')?.classList.contains('n-spin-body--spinning')}",arg=nextids)
+            page.wait_for_timeout(250)
+        assert ids()==["b","a","c"],ids()
+        assert order() is None
+        page.locator("[data-channel-id='a'] .channel-name").click()
+        assert active()=="a"
+        page.wait_for_timeout(200)
+        load_before=page.evaluate("window.getCalls().filter(x=>x==='channel_get_videos').length")
+        h=handle("c").bounding_box(); dest=page.locator("[data-channel-id='b']").bounding_box()
+        print("initial",ids(),active(),h,dest)
+        page.mouse.move(h["x"]+h["width"]/2,h["y"]+h["height"]/2)
+        page.mouse.down()
+        page.mouse.move(dest["x"]+50,dest["y"]+5,steps=8)
+        page.wait_for_timeout(150)
+        assert page.locator("[data-channel-id='c'].is-dragging").count()==1, "no dragging visual"
+        assert page.locator("[data-channel-id='b'].drop-before").count()==1, "no insertion marker"
+        page.screenshot(path=str(root/"channel-drag-marker.png"))
+        page.mouse.up()
+        page.wait_for_timeout(250)
+        assert ids()==["c","b","a"],ids()
+        assert order()==ids()
+        assert active()=="a",active()
+        assert load_before==page.evaluate("window.getCalls().filter(x=>x==='channel_get_videos').length")
+        assert json.loads(page.evaluate("localStorage.getItem('setting')"))["channelArchiveOrder"]==ids()
+        print("drag order persists and active channel unchanged",ids())
+        c=handle("c")
+        c.focus()
+        page.keyboard.press("ArrowDown")
+        page.wait_for_timeout(100)
+        assert ids()==["b","c","a"],ids()
+        assert c.evaluate("e=>document.activeElement===e")
+        page.keyboard.press("ArrowUp")
+        page.wait_for_timeout(100)
+        assert ids()==["c","b","a"]
+        assert order()==ids() and active()=="a"
+        print("keyboard up/down and focus",ids())
+        refresh(["d","a","c","b"])
+        assert ids()==["c","b","a","d"],ids()
+        assert active()=="a"
+        refresh(["d","a","c"])
+        assert ids()==["c","a","d"],ids()
+        assert order()==ids()
+        assert active()=="a"
+        print("new/deleted channels and live selection",ids())
+        page.screenshot(path=str(root/"channel-order.png"))
+        page.reload()
+        page.wait_for_function("document.querySelectorAll('[data-channel-id]').length===3")
+        assert ids()==["c","a","d"],ids()
+        assert active()=="c"
+        print("reload persisted order",ids(),active())
+        page.get_by_role("button",name="Reset channel order").click()
+        page.wait_for_timeout(100)
+        assert order() is None and ids()==["d","a","c"],(order(),ids())
+        assert active()=="c"
+        s=handle("a").bounding_box()
+        page.mouse.move(s["x"]+10,s["y"]+10)
+        page.mouse.down()
+        page.mouse.move(750,100,steps=8)
+        page.mouse.up()
+        page.wait_for_timeout(100)
+        assert order() is None and ids()==["d","a","c"],(order(),ids())
+        print("reset/drag outside cancels",ids())
+        refresh([f"n{i}" for i in range(25)])
+        assert ids()==[f"n{i}" for i in range(25)] and order() is None
+        h=handle("n0").bounding_box()
+        viewport=page.locator(".channel-list-card .n-scrollbar").first.bounding_box()
+        print("scroll viewport",viewport)
+        p_x=viewport["x"]+50; p_y=viewport["y"]+viewport["height"]-9
+        page.mouse.move(h["x"]+h["width"]/2,h["y"]+h["height"]/2)
+        page.mouse.down()
+        page.mouse.move(p_x,p_y,steps=8)
+        page.wait_for_timeout(1000)
+        scroll_top=page.locator(".channel-list-card .n-scrollbar-container").first.evaluate("e=>e.scrollTop")
+        assert scroll_top>80,scroll_top
+        visible = page.evaluate("""area=>[...document.querySelectorAll('[data-channel-id]')].filter(e=>{
+          const r=e.getBoundingClientRect();
+          return r.top>=area.y+30 && r.bottom<=area.y+area.height-30;
+        }).map(e=>e.dataset.channelId)""",viewport)
+        print("edge auto-scroll",scroll_top,"visible",visible)
+        target_id=visible[-1]
+        assert int(target_id[1:])>=8,target_id
+        target=page.locator(f"[data-channel-id='{target_id}']").bounding_box()
+        page.mouse.move(p_x,target["y"]+target["height"]*.75,steps=4)
+        page.wait_for_timeout(100)
+        assert page.locator(f"[data-channel-id='{target_id}'].drop-after").count()==1
+        page.mouse.up()
+        page.wait_for_timeout(150)
+        assert ids().index("n0")>=8,ids()
+        assert order()==ids()
+        print("edge-scroll reorder",ids().index("n0"))
+        assert not errors,errors
+    except Exception:
+        page.screenshot(path=str(root/"channel-order-failure.png"))
+        print("Browser errors:",errors)
+        print("Visible page:",page.locator("body").inner_text()[:3000])
+        raise
+    finally:
+        browser.close()
