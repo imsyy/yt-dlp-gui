@@ -28,6 +28,10 @@ with sync_playwright() as pw:
             page.wait_for_timeout(250)
         assert ids()==["b","a","c"],ids()
         assert order() is None
+        area=page.locator(".channel-scroll-area")
+        initial_area=area.bounding_box()
+        assert initial_area["height"]>=250,initial_area
+        assert area.evaluate("e=>e.scrollHeight-e.clientHeight<=1 && e.scrollTop===0")
         page.locator("[data-channel-id='a'] .channel-name").click()
         assert active()=="a"
         page.wait_for_timeout(200)
@@ -89,14 +93,19 @@ with sync_playwright() as pw:
         refresh([f"n{i}" for i in range(25)])
         assert ids()==[f"n{i}" for i in range(25)] and order() is None
         h=handle("n0").bounding_box()
-        viewport=page.locator(".channel-list-card .n-scrollbar").first.bounding_box()
-        print("scroll viewport",viewport)
+        viewport=area.bounding_box()
+        assert abs(viewport["height"]-initial_area["height"])<=1,(initial_area,viewport)
+        assert area.evaluate("e=>e.scrollHeight-e.clientHeight<=1 && e.scrollTop===0")
+        inner_scroll=area.locator(".n-scrollbar-container").first
+        assert inner_scroll.evaluate("e=>e.scrollHeight>e.clientHeight+80")
+        print("single stable scroll viewport",initial_area,viewport)
         p_x=viewport["x"]+50; p_y=viewport["y"]+viewport["height"]-9
         page.mouse.move(h["x"]+h["width"]/2,h["y"]+h["height"]/2)
         page.mouse.down()
         page.mouse.move(p_x,p_y,steps=8)
         page.wait_for_timeout(1000)
-        scroll_top=page.locator(".channel-list-card .n-scrollbar-container").first.evaluate("e=>e.scrollTop")
+        scroll_top=inner_scroll.evaluate("e=>e.scrollTop")
+        assert area.evaluate("e=>e.scrollTop===0")
         assert scroll_top>80,scroll_top
         visible = page.evaluate("""area=>[...document.querySelectorAll('[data-channel-id]')].filter(e=>{
           const r=e.getBoundingClientRect();
@@ -114,6 +123,7 @@ with sync_playwright() as pw:
         assert ids().index("n0")>=8,ids()
         assert order()==ids()
         print("edge-scroll reorder",ids().index("n0"))
+        page.screenshot(path=str(root/"channel-order-scroll.png"))
         assert not errors,errors
     except Exception:
         page.screenshot(path=str(root/"channel-order-failure.png"))

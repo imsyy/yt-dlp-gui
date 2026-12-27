@@ -51,4 +51,5 @@ jobs:
             .test/channel-*.png
             .test/channel-order-smoke.log
             .test/vite.log
+          include-hidden-files: true
           if-no-files-found: warn
