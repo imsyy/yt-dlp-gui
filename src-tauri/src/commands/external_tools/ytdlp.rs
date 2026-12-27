@@ -48,7 +48,7 @@ pub fn set_ytdlp_channel(channel: String) -> Result<(), String> {
     utils::set_ytdlp_channel(&channel)
 }
 
-async fn download_ytdlp_impl(app: AppHandle, operation: &str) -> Result<(), String> {
+async fn download_ytdlp_impl(app: AppHandle, operation: &str, url: &str) -> Result<(), String> {
     emit_tool_progress(&app, "yt-dlp", operation, "downloading", Some(0.0));
     let ytdlp_path = utils::get_managed_ytdlp_path(&app)?;
     let temp_path = executable_temp_path(&ytdlp_path, "download")?;
@@ -57,7 +57,7 @@ async fn download_ytdlp_impl(app: AppHandle, operation: &str) -> Result<(), Stri
         &app,
         "yt-dlp",
         operation,
-        &utils::get_ytdlp_download_url(),
+        url,
         &temp_path,
         0.0,
         100.0,
@@ -88,20 +88,32 @@ async fn download_ytdlp_impl(app: AppHandle, operation: &str) -> Result<(), Stri
 /// 下载 yt-dlp 可执行文件
 #[tauri::command]
 pub async fn download_ytdlp(app: AppHandle) -> Result<(), String> {
-    download_ytdlp_impl(app, "install").await
+    download_ytdlp_impl(app, "install", &utils::get_ytdlp_download_url()).await
 }
 
 /// 更新当前选择的 yt-dlp；应用版本原子替换，系统版本使用其内置更新器。
 #[tauri::command]
-pub async fn update_ytdlp(app: AppHandle) -> Result<String, String> {
+pub async fn update_ytdlp(
+    app: AppHandle,
+    expected_source: Option<String>,
+    expected_channel: Option<String>,
+) -> Result<String, String> {
     let source = utils::get_tool_source("yt-dlp")?;
+    let channel = utils::get_ytdlp_channel();
     ensure_update_supported(source, utils::get_cli_tool_path("yt-dlp").is_some())?;
+    ensure_update_context(
+        source,
+        channel,
+        expected_source.as_deref(),
+        expected_channel.as_deref(),
+    )?;
     if source == utils::ToolSource::Managed {
-        download_ytdlp_impl(app, "update").await?;
+        let url = utils::get_ytdlp_download_url_for_channel(channel.as_str())?;
+        download_ytdlp_impl(app, "update", &url).await?;
         return Ok("Updated managed yt-dlp".to_string());
     }
 
-    let ytdlp_path = utils::get_ytdlp_path(&app)?;
+    let ytdlp_path = utils::get_ytdlp_path_for_source(&app, source)?;
     if !ytdlp_path.exists() {
         return Err("err_ytdlp_not_installed".to_string());
     }
@@ -111,7 +123,6 @@ pub async fn update_ytdlp(app: AppHandle) -> Result<String, String> {
     let mut cmd = crate::platform::external_tool::command(&ytdlp_path);
     // 系统版本使用其内置更新器；非 stable 通道用 --update-to 切换并更新，
     // stable 通道保持原来的 -U 行为。
-    let channel = utils::get_ytdlp_channel();
     if channel == utils::YtdlpChannel::Stable {
         cmd.arg("-U");
     } else {
@@ -180,10 +191,57 @@ fn ensure_update_supported(
     Ok(())
 }
 
+/// 确认按钮所对应的来源或通道已被切换时，不执行其他更新操作。
+fn ensure_update_context(
+    source: utils::ToolSource,
+    channel: utils::YtdlpChannel,
+    expected_source: Option<&str>,
+    expected_channel: Option<&str>,
+) -> Result<(), String> {
+    if expected_source.is_some_and(|value| value != source.as_str())
+        || expected_channel.is_some_and(|value| value != channel.as_str())
+    {
+        return Err("err_tool_update_not_supported:yt-dlp".to_string());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::ensure_update_supported;
-    use crate::utils::ToolSource;
+    use super::{ensure_update_context, ensure_update_supported};
+    use crate::utils::{ToolSource, YtdlpChannel};
+
+    #[test]
+    fn rejects_stale_source_or_channel_before_updating() {
+        assert!(ensure_update_context(
+            ToolSource::System,
+            YtdlpChannel::Stable,
+            Some("managed"),
+            Some("stable")
+        )
+        .is_err());
+        assert!(ensure_update_context(
+            ToolSource::Managed,
+            YtdlpChannel::Nightly,
+            Some("managed"),
+            Some("stable")
+        )
+        .is_err());
+        assert!(ensure_update_context(
+            ToolSource::System,
+            YtdlpChannel::Stable,
+            Some("system"),
+            Some("stable")
+        )
+        .is_ok());
+        assert!(ensure_update_context(
+            ToolSource::Managed,
+            YtdlpChannel::Stable,
+            Some("managed"),
+            Some("stable")
+        )
+        .is_ok());
+    }
 
     #[test]
     fn rejects_local_and_cli_updates_before_starting_a_process() {
