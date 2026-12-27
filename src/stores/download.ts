@@ -136,8 +136,9 @@ export const useDownloadStore = defineStore("download", () => {
   };
 
   /**
-   * 从后端 SQLite 加载任务列表并检验已完成任务的文件有效性
+   * 从后端 SQLite 加载任务列表
    *
+   * 输出文件可能位于暂时无法访问的磁盘，加载历史记录时不检查或删除文件记录。
    * 老版本数据迁移由启动弹窗（MigrationModal）显式触发，迁移完成后会调用
    * 本函数重载；此处只读库，不做任何迁移。
    * 后端冷启动时已将异常退出的进行中任务归一化为错误中断态。
@@ -153,25 +154,6 @@ export const useDownloadStore = defineStore("download", () => {
         else t.logs = [];
       }
       tasks.value = dbTasks;
-
-      // 异步检验已完成任务的输出文件是否依然存在于磁盘上，不存在则自动清理
-      const completedWithFile = tasks.value.filter((t) => t.status === "completed" && t.outputFile);
-      if (completedWithFile.length > 0) {
-        try {
-          const paths = completedWithFile.map((t) => t.outputFile!);
-          const exists = await invoke<boolean[]>("check_files_exist", { paths });
-          const missingIds: string[] = [];
-          completedWithFile.forEach((t, i) => {
-            if (!exists[i]) missingIds.push(t.id);
-          });
-          if (missingIds.length > 0) {
-            await invoke("db_delete_tasks", { ids: missingIds });
-            tasks.value = tasks.value.filter((t) => !missingIds.includes(t.id));
-          }
-        } catch {
-          // 忽略失效文件检查异常
-        }
-      }
     } catch (error) {
       console.error("从 SQLite 加载任务列表失败:", error);
     } finally {
