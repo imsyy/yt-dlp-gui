@@ -149,23 +149,16 @@ const handleOpenSource = async () => {
 /** 打开文件所在本地文件夹（仅已完成） */
 const handleOpenFolder = async () => {
   try {
-    if (props.task.outputFile) {
+    const outputFile = props.task.outputFile;
+    if (outputFile) {
       const [exists] = await invoke<boolean[]>("check_files_exist", {
-        paths: [props.task.outputFile],
+        paths: [outputFile],
       });
       if (exists) {
-        await revealItemInDir(props.task.outputFile);
-        return;
+        await revealItemInDir(outputFile);
+      } else {
+        window.$message.warning(t("downloads.fileNotExist"));
       }
-      window.$dialog.warning({
-        title: t("downloads.fileNotExist"),
-        content: t("downloads.fileDeletedOrMoved"),
-        positiveText: t("common.remove"),
-        negativeText: t("common.cancel"),
-        onPositiveClick: () => {
-          downloadStore.removeTask(props.task.id);
-        },
-      });
       return;
     }
     await revealItemInDir(props.task.params.downloadDir);
