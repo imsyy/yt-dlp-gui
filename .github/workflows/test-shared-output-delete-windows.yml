@@ -1,0 +1,77 @@
+name: Shared output delete Windows verification
+on:
+  push:
+    branches: [test/shared-output-delete-win-153]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Run actual Windows x64 shared-output guard tests
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ARCH -ne 'X64') { throw "Expected a Windows x64 runner" }
+          rustc -vV
+          $root = Join-Path $env:RUNNER_TEMP ("shared-output-" + [guid]::NewGuid().ToString())
+          $originalTemp = $env:TEMP
+          $originalTmp = $env:TMP
+          New-Item -ItemType Directory -Path $root | Out-Null
+          try {
+            # tempfile creates the individual test directories under this case-insensitive parent.
+            $probe = Join-Path $root 'case-probe'
+            New-Item -ItemType Directory -Path $probe | Out-Null
+            [IO.File]::WriteAllText((Join-Path $probe 'Original.mp4'), 'synthetic')
+            $alias = Join-Path $probe 'original.mp4'
+            if (-not [IO.File]::Exists($alias) -or [IO.File]::ReadAllText($alias) -ne 'synthetic') {
+              throw "The runner test directory must be case-insensitive; otherwise the alias test would skip"
+            }
+            Write-Host 'Case-insensitive runner test directory confirmed'
+            Remove-Item -LiteralPath $probe -Recurse -Force
+            $env:TEMP = $root
+            $env:TMP = $root
+
+            $log = Join-Path $root 'cargo-test.log'
+            cargo test --locked --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc --lib commands::download::files::tests -- --nocapture 2>&1 |
+              Tee-Object -FilePath $log
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+            # A mistyped filter or missing Windows-only test must not give a green result.
+            $text = Get-Content -LiteralPath $log -Raw
+            $expected = @(
+              'shared_completed_output_is_preserved_and_record_only_removal_releases_reference',
+              'missing_file_and_non_completed_task_are_handled_without_deleting_anything',
+              'rechecks_references_before_removing_file',
+              'refuses_expired_check_and_propagates_unlink_failure',
+              'protects_case_alias_on_case_insensitive_filesystem'
+            )
+            foreach ($name in $expected) {
+              $match = 'test commands::download::files::tests::' + [regex]::Escape($name) + '\s+\.\.\. ok'
+              if ($text -notmatch $match) { throw "Focused Windows test was not observed passing: $name" }
+            }
+            Write-Host 'All five expected native Windows tests passed, including case alias'
+          } finally {
+            $env:TEMP = $originalTemp
+            $env:TMP = $originalTmp
+            Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+          }
