@@ -1,0 +1,41 @@
+name: Hebrew RTL UI smoke
+on:
+  push:
+    branches: [test/hebrew-localization-161-settled]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact candidate and test-only additions
+        run: |
+          test "$(git rev-parse HEAD^)" = 'cacdde071059d16bec2fa79a2a2b271cff2d925a'
+          test "$(git rev-parse 'HEAD^^{tree}')" = '4770d39893da91304f5aa2cc18c61fe41222e9fb'
+          git diff --name-only HEAD^ HEAD
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/packaging/test-hebrew-rtl-ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hebrew-rtl-ui
+          path: test-output/
+          if-no-files-found: ignore
