@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { formatFileSize } from "@/utils/format";
-import { estimateFileSize } from "@/utils/normalizer";
+import { formatPendingSize } from "@/utils/normalizer";
 import { hasMissingStandardVideoSelection } from "@/utils/formats";
 import { useVideoStore } from "@/stores/video";
 import { useSettingStore } from "@/stores/setting";
@@ -68,31 +67,9 @@ watch(persistedOptionSnapshot, (snapshot) => {
   settingStore.defaultLimitRate = snapshot.limitRate;
 });
 
-const estimatedSize = computed(() => {
-  const item = activeItem.value;
-  if (!item) return 0;
-  let total = 0;
-  const duration = item.videoInfo?.duration || 0;
-  if (item.downloadMode !== "audio") {
-    const vf = item.videoFormats.find((f) => f.format_id === item.selectedVideoFormat);
-    if (vf) {
-      const { size } = estimateFileSize(vf, duration);
-      total += size;
-    }
-  }
-  if (item.downloadMode !== "video") {
-    const selectedAudio = item.selectedAudioFormat.split("+");
-    for (const af of item.audioFormats.filter((f) => selectedAudio.includes(f.format_id))) {
-      const { size } = estimateFileSize(af, duration);
-      total += size;
-    }
-  }
-  return total;
-});
-
 const estimatedSizeText = computed(() => {
-  if (!estimatedSize.value) return t("common.unknown");
-  return formatFileSize(estimatedSize.value);
+  const item = activeItem.value;
+  return (item && formatPendingSize(item)) ?? t("common.unknown");
 });
 
 const dirCardRef = ref<HTMLElement | null>(null);
