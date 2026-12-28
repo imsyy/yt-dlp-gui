@@ -153,7 +153,7 @@ yt-dlp-gui --url "https://example.com/video" \
 | Компоненты интерфейса | [Naive UI](https://www.naiveui.com/) |
 | Состояние приложения | [Pinia](https://pinia.vuejs.org/) с сохранением данных |
 | Сборка | [Vite](https://vitejs.dev/) |
-| Локализация | [Vue I18n](https://vue-i18n.intlify.dev/): ar-EG, de-DE, en-US, es-ES, fr-FR, hu-HU, it-IT, ja-JP, ko-KR, pt-BR, ru-RU, sk-SK, tr-TR, uk-UA, vi-VN, zh-CN, zh-TW |
+| Локализация | [Vue I18n](https://vue-i18n.intlify.dev/): ar-EG, de-DE, en-US, es-ES, fr-FR, hu-HU, it-IT, ja-JP, ko-KR, pt-BR, pt-PT, ru-RU, sk-SK, tr-TR, uk-UA, vi-VN, zh-CN, zh-TW |
 
 ## Разработка
 

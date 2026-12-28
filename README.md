@@ -163,7 +163,7 @@ The extension is bundled with the app — no separate download required.
 | UI | [Naive UI](https://www.naiveui.com/) |
 | State | [Pinia](https://pinia.vuejs.org/) with persistence |
 | Build | [Vite](https://vitejs.dev/) |
-| i18n | [Vue I18n](https://vue-i18n.intlify.dev/) — ar-EG, de-DE, en-US, es-ES, fr-FR, hu-HU, it-IT, ja-JP, ko-KR, pt-BR, ru-RU, sk-SK, tr-TR, uk-UA, vi-VN, zh-CN, zh-TW |
+| i18n | [Vue I18n](https://vue-i18n.intlify.dev/) — ar-EG, de-DE, en-US, es-ES, fr-FR, hu-HU, it-IT, ja-JP, ko-KR, pt-BR, pt-PT, ru-RU, sk-SK, tr-TR, uk-UA, vi-VN, zh-CN, zh-TW |
 
 ## Development
 

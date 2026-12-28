@@ -1,0 +1,15 @@
+{
+  "setup": {
+    "ytdlpTitle": "É preciso o yt-dlp",
+    "ytdlpDesc": "O yt-dlp é o motor de transferência principal desta aplicação e ainda não está instalado. Sem ele, não é possível analisar nem transferir vídeos.",
+    "ytdlpHint": "Vai às Definições e clica no botão de transferir para instalar o yt-dlp automaticamente. Depois de instalado, todas as funcionalidades ficam disponíveis.",
+    "denoTitle": "Recomenda-se o runtime Deno",
+    "denoDesc": "O YouTube precisa de um runtime de JavaScript para analisar as informações dos vídeos",
+    "denoHint": "O Deno é um runtime de JavaScript de que o yt-dlp precisa para analisar as informações dos vídeos do YouTube. Instalá-lo dá acesso à lista completa de formatos, incluindo opções de qualidade mais alta.",
+    "ffmpegTitle": "É preciso o FFmpeg para juntar",
+    "ffmpegDesc": "Não é possível juntar as faixas de vídeo e áudio selecionadas porque o FFmpeg ou o FFprobe não estão disponíveis.",
+    "ffmpegHint": "Vai às Definições para usar uma instalação do sistema ou instalar o pacote FFmpeg gerido pela aplicação e depois volta a iniciar a transferência.",
+    "goToSettings": "Ir para as Definições",
+    "later": "Mais tarde"
+  }
+}
