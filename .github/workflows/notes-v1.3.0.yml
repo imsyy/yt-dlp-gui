@@ -1,0 +1,66 @@
+name: Finalize v1.3.0 draft notes
+on:
+  push:
+    branches: [ci/notes-v1.3.0]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  notes:
+    if: github.repository == 'imsyy/yt-dlp-gui' && github.ref == 'refs/heads/ci/notes-v1.3.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Preserve generated notes and summarize user-visible changes
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const assert = require('node:assert/strict');
+            const crypto = require('node:crypto');
+            const { owner, repo } = context.repo;
+            const expected = '212d14c2a4c057edbb0d7df829a2dfff4e61c584', release_id = 500533099;
+            const tag = (await github.rest.git.getRef({owner, repo, ref:'tags/v1.3.0'})).data;
+            assert.equal(tag.object.sha, expected);
+            assert.equal(tag.object.type, 'commit');
+            const run = (await github.rest.actions.getWorkflowRun({owner, repo, run_id:52251951569})).data;
+            assert.equal(run.head_sha, expected);
+            assert.equal(run.head_branch, 'v1.3.0');
+            assert.equal(run.status, 'completed');
+            assert.equal(run.conclusion, 'success');
+            const jobs = (await github.rest.actions.listJobsForWorkflowRun({owner, repo, run_id:52251951569, per_page:100})).data.jobs;
+            assert.equal(jobs.length, 7);
+            assert(jobs.every(j => j.status === 'completed' && j.conclusion === 'success'));
+            const r = (await github.rest.repos.getRelease({owner,repo,release_id})).data;
+            assert.equal(r.tag_name, 'v1.3.0');
+            assert.equal(r.draft, true);
+            assert.equal(r.prerelease, false);
+            assert.equal(r.assets.length, 23);
+            assert.equal((await github.rest.repos.getLatestRelease({owner,repo})).data.tag_name, 'v1.2.0');
+            const old = r.body || '';
+            for (const n of [147,148,149,152,151,156,157,158,160,150,162,163,165,166]) {
+              assert(old.includes('/pull/'+n) || new RegExp('#'+n+'\\b').test(old), 'Missing generated PR '+n);
+            }
+            assert(old.includes('v1.2.0...v1.3.0'), 'Expected full changelog missing');
+            const note = [
+              '## Highlights',
+              '',
+              '- **Standard download quality cap:** optionally prefer the highest listed resolution at or below your selected limit, including portrait videos. Manual format selection remains available; this is for individual video analyses, not a strict per-item limit for playlists or Quick mode.',
+              '- **Channel archive:** send selected URLs to the editor in batches of up to 50, reorder channels, and export a consistent snapshot. Remaining batches stay in the current session for manual analysis; this is not an unattended or restart-resumable queue.',
+              '- **Windows ARM64:** offer explicit replacement of an app-managed x64 yt-dlp with the native ARM64 build, including at the same version. System and custom tools are unchanged.',
+              '- **Hebrew:** added Hebrew localization and right-to-left layout.',
+              '- **Reliability:** protect shared downloaded files and history when an output disk is unavailable, reject empty-video timed clips, restore the default for missing or blank filename templates, and clarify that selected source sizes are estimates before conversion.',
+              '',
+              ''
+            ].join('\n');
+            const annotated = old.startsWith('## Highlights\n') ? old : note + old;
+            assert(annotated.startsWith(note), 'Unexpected existing highlight text');
+            await github.rest.repos.updateRelease({owner,repo,release_id,tag_name:'v1.3.0',target_commitish:expected,draft:true,prerelease:false,body:annotated});
+            const after = (await github.rest.repos.getRelease({owner,repo,release_id})).data;
+            assert.equal(after.tag_name,'v1.3.0');
+            assert.equal(after.draft,true);
+            assert.equal(after.prerelease,false);
+            assert.equal(after.body,annotated);
+            assert.deepEqual(after.assets.map(a=>[a.id,a.size,a.digest]).sort(),r.assets.map(a=>[a.id,a.size,a.digest]).sort());
+            assert.equal((await github.rest.git.getRef({owner,repo,ref:'tags/v1.3.0'})).data.object.sha,expected);
+            assert.equal((await github.rest.repos.getLatestRelease({owner,repo})).data.tag_name,'v1.2.0');
+            core.notice(JSON.stringify({release_id,tag:after.tag_name,draft:after.draft,asset_count:after.assets.length,body_sha256:crypto.createHash('sha256').update(annotated).digest('hex'),body:annotated}));
