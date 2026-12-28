@@ -42,6 +42,7 @@ const {
   startEnrich,
   cancelEnrich,
   removeChannel,
+  canExportVideos,
   exportVideos,
 } = useChannelArchive();
 
@@ -168,6 +169,7 @@ const confirmRemoveChannel = (channel: ChannelRecord) => {
           :progress="activeProgress"
           :enriching="enriching"
           :enrich-text="enrichText"
+          :can-export="canExportVideos"
           @sync="startSync"
           @cancel="cancelSync(activeChannel.id)"
           @cancel-enrich="cancelEnrich(activeChannel.id)"

@@ -18,6 +18,7 @@ const props = defineProps<{
   /** 是否正在日期校准：与同步共用同一个“忙”状态，进度文本按类型显示 */
   enriching?: boolean;
   enrichText?: string | null;
+  canExport: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -238,11 +239,11 @@ const handleSyncMenuSelect = (key: string) => {
 
         <n-dropdown
           trigger="click"
-          :disabled="busy"
+          :disabled="busy || !canExport"
           :options="exportOptions"
           @select="(key: ChannelExportFormat) => emit('export', key)"
         >
-          <n-button secondary size="small" :disabled="busy">
+          <n-button secondary size="small" :disabled="busy || !canExport">
             <template #icon>
               <n-icon><icon-mdi-export /></n-icon>
             </template>

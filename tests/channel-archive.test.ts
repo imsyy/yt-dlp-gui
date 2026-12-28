@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createRenderer, nextTick, reactive } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type Event } from "@tauri-apps/api/event";
+import { save } from "@tauri-apps/plugin-dialog";
 import { useChannelArchive } from "@/composables/useChannelArchive";
 import { showErrorDialog } from "@/utils/format";
 import type {
@@ -403,3 +404,71 @@ test("an outdated channel refresh cannot prune saved order or change the active 
   expect(settings.channelArchiveOrder).toEqual(["c", "a", "b", "d"]);
   expect(archive.activeChannelId.value).toBe("b");
 });
+
+test("export refuses stale rows while a new channel or filter is loading or failed", async () => {
+  channelRows = [channel("channel-a"), channel("channel-b")];
+  const archive = await mountArchive();
+  await respond(0, [video("a")]);
+  vi.mocked(save).mockResolvedValue(null);
+
+  archive.selectChannel("channel-b");
+  await archive.exportVideos("json");
+  expect(save).not.toHaveBeenCalled();
+  await nextTick();
+  await archive.exportVideos("json");
+  expect(save).not.toHaveBeenCalled();
+  requests[1].reject(new Error("query failed"));
+  await settle();
+  await archive.exportVideos("json");
+  expect(save).not.toHaveBeenCalled();
+
+  const reload = archive.loadVideos();
+  await respond(2, [video("b", "channel-b")]);
+  await reload;
+  await archive.exportVideos("json");
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(invoke).not.toHaveBeenCalledWith("tool_save_text_to_file", expect.anything());
+
+  archive.searchQuery.value = "new filter";
+  await archive.exportVideos("json");
+  expect(save).toHaveBeenCalledTimes(1);
+});
+
+test.each(["json", "csv"] as const)(
+  "export captures matching channel rows before the %s save dialog",
+  async (format) => {
+    channelRows = [
+      { ...channel("channel-a"), title: "Channel A" },
+      { ...channel("channel-b"), title: "Channel B" },
+    ];
+    const archive = await mountArchive();
+    await respond(0, [video("only-a")]);
+    vi.stubGlobal("window", { $message: { success: vi.fn() } });
+    let finishSave!: (path: string) => void;
+    vi.mocked(save).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    const exportTask = archive.exportVideos(format);
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultPath: `Channel A_videos.${format}` }),
+    );
+    archive.selectChannel("channel-b");
+    await nextTick();
+    await respond(1, [video("only-b", "channel-b")]);
+    finishSave(`/synthetic/A.${format}`);
+    await exportTask;
+    expect(invoke).toHaveBeenCalledWith("tool_save_text_to_file", {
+      filePath: `/synthetic/A.${format}`,
+      content: expect.stringContaining("only-a"),
+    });
+    expect(invoke).not.toHaveBeenCalledWith(
+      "tool_save_text_to_file",
+      expect.objectContaining({
+        content: expect.stringContaining("only-b"),
+      }),
+    );
+  },
+);

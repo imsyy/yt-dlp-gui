@@ -103,6 +103,22 @@ export const useChannelArchive = () => {
   const sortBy = ref<ChannelSortBy>("published_at");
   const sortOrder = ref<ChannelSortOrder>("desc");
 
+  /** 仅允许导出与当前频道及筛选条件一致的完整查询结果 */
+  const loadedVideoQuery = shallowRef<ChannelVideosQuery | null>(null);
+  const canExportVideos = computed(() => {
+    const query = loadedVideoQuery.value;
+    return (
+      !!query &&
+      !videosLoading.value &&
+      videos.value.length > 0 &&
+      query.channelId === activeChannelId.value &&
+      query.contentType === contentType.value &&
+      query.query === (searchQuery.value.trim() || undefined) &&
+      query.sortBy === sortBy.value &&
+      query.sortOrder === sortOrder.value
+    );
+  });
+
   const syncTabs = ref<string[]>(["videos", "shorts", "streams"]);
   const sleepInterval = ref(0.5);
   const syncProgress = ref<Record<string, ChannelSyncProgressPayload>>({});
@@ -112,6 +128,7 @@ export const useChannelArchive = () => {
   let videoLoadGeneration = 0;
   const loadVideos = async () => {
     const generation = ++videoLoadGeneration;
+    loadedVideoQuery.value = null;
     const channelId = activeChannelId.value;
     if (!channelId) {
       videos.value = [];
@@ -151,6 +168,7 @@ export const useChannelArchive = () => {
       }
       videos.value = items;
       total.value = resultTotal;
+      loadedVideoQuery.value = query;
     } catch (error: unknown) {
       if (isCurrent()) showErrorDialog(String(error));
     } finally {
@@ -334,9 +352,12 @@ export const useChannelArchive = () => {
   /** 导出当前已加载的归档视频（列表本身已按筛选条件全量加载） */
   const exportVideos = async (format: ChannelExportFormat) => {
     const channel = activeChannel.value;
-    if (!channel || videos.value.length === 0) return;
+    if (archiveDisposed || !channel || !canExportVideos.value) return;
 
     try {
+      const items = videos.value;
+      const count = items.length;
+      const content = format === "json" ? JSON.stringify(items, null, 2) : buildCsv(items);
       const filePath = await save({
         title: t("channelArchive.exportVideos"),
         defaultPath: `${sanitizeFilename(channel.title)}_videos.${format}`,
@@ -344,10 +365,8 @@ export const useChannelArchive = () => {
       });
       if (!filePath) return;
 
-      const items = videos.value;
-      const content = format === "json" ? JSON.stringify(items, null, 2) : buildCsv(items);
       await invoke("tool_save_text_to_file", { filePath, content });
-      window.$message.success(t("channelArchive.exportSuccess", { count: items.length }));
+      window.$message.success(t("channelArchive.exportSuccess", { count }));
     } catch (error: unknown) {
       showErrorDialog(String(error));
     }
@@ -483,6 +502,7 @@ export const useChannelArchive = () => {
     startEnrich,
     cancelEnrich,
     removeChannel,
+    canExportVideos,
     exportVideos,
     loadVideos,
   };
