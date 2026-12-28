@@ -1,0 +1,55 @@
+name: Test channel archive export (temporary)
+
+on:
+  push:
+    branches:
+      - test/channel-export-snapshot
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test harness
+        run: |
+          python -m pip install playwright==1.62.0
+          google-chrome --version
+      - name: Exercise actual archive page with synthetic IPC
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm exec vite --host 127.0.0.1 --port 15755 --strictPort > .test/vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 50); do
+            if curl -fsS http://127.0.0.1:15755/.test/channel-export-smoke.html >/dev/null; then break; fi
+            sleep 1
+          done
+          export CHROME_BINARY="$(command -v google-chrome)"
+          python -u .test/channel-export-smoke.py | tee .test/channel-export-smoke.log
+      - name: Upload smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: channel-export-browser-smoke
+          path: |
+            .test/channel-*.png
+            .test/channel-export-smoke.log
+            .test/vite.log
+          include-hidden-files: true
+          if-no-files-found: warn
