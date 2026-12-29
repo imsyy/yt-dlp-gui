@@ -127,14 +127,14 @@ yt-dlp-gui --url "https://example.com/video" \
 
 ## Browser Extension
 
-A companion **YDL GUI Helper** browser extension lives in [`browser-extension/`](./browser-extension/). It sends the current tab's URL and required cookies straight to the desktop app via a local protocol handler (`ytdlp-gui://`) — no copy-paste, no extra cookie export.
+A companion **YDL GUI Helper** browser extension lives in [`browser-extension/`](./browser-extension/). It sends the current tab's URL and optional cookies directly to the desktop app over a localhost connection (`127.0.0.1`). If the app is closed, the helper tries to open it using `ytdlp-gui://` — no copy-paste, no extra cookie export.
 
 ### Highlights
 
 - One-click send from the popup, or right-click context menu (`Send page to YDL GUI` / `Download link with YDL GUI` / `Send selected URL to YDL GUI`)
 - Action badge lights up automatically on supported video sites
 - Auto light / dark theme that follows your system
-- Cookies are processed locally — passed straight to the app via the local protocol, never uploaded anywhere
+- Cookies are sent directly to the desktop app over localhost, without an external relay
 
 ### Install (Chrome / Edge / Brave / Vivaldi etc.)
 
@@ -149,10 +149,10 @@ The extension is bundled with the app — no separate download required.
 
 1. Open a supported video page (YouTube, Bilibili, Twitch, Vimeo, Twitter/X, TikTok, Instagram, Facebook, Reddit, SoundCloud, etc.).
 2. Click the YDL GUI icon, or right-click the page / a video link and choose **Send to YDL GUI**.
-3. The desktop app comes to the front automatically with the URL and cookies pre-filled.
+3. After a successful send, the URL and any included cookies are pre-filled in the desktop app.
 
 > [!NOTE]
-> Make sure the YDL GUI desktop app is installed and running for the protocol handler to fire.
+> Make sure YDL GUI is installed. If sending fails while it is closed, open the desktop app manually and try again.
 
 ## Tech Stack
 
