@@ -127,14 +127,14 @@ yt-dlp-gui --url "https://example.com/video" \
 
 ## 浏览器扩展
 
-仓库中的 [`browser-extension/`](./browser-extension/) 目录提供配套的 **YDL GUI 助手** 浏览器扩展，可通过本地协议（`ytdlp-gui://`）把当前标签页的链接和所需 Cookie 直接发送到桌面应用 — 无需复制粘贴，也不必单独导出 Cookie。
+仓库中的 [`browser-extension/`](./browser-extension/) 目录提供配套的 **YDL GUI 助手** 浏览器扩展，通过本地连接（`127.0.0.1`）将当前标签页的链接及可选 Cookie 直接发送到桌面应用。若应用未运行，扩展会尝试通过 `ytdlp-gui://` 唤起应用 — 无需复制粘贴，也不必单独导出 Cookie。
 
 ### 亮点
 
 - popup 一键发送，或右键菜单（`把当前页面发送到 YDL GUI` / `用 YDL GUI 下载此链接` / `把选中的链接发送到 YDL GUI`）
 - 在支持站点上扩展图标会自动亮起角标
 - 跟随系统的明暗主题
-- Cookie 仅本地处理 — 通过本地协议直接传给应用，不会上传到任何服务器
+- Cookie 通过本地连接直接传给桌面应用，不经过第三方中转服务
 
 ### 安装（Chrome / Edge / Brave / Vivaldi 等 Chromium 浏览器）
 
@@ -149,10 +149,10 @@ yt-dlp-gui --url "https://example.com/video" \
 
 1. 在浏览器中打开支持的视频页面（YouTube、Bilibili、Twitch、Vimeo、Twitter/X、TikTok、Instagram、Facebook、Reddit、SoundCloud 等）。
 2. 点击 YDL GUI 图标，或在页面 / 视频链接上右键选择「发送到 YDL GUI」。
-3. 桌面应用自动唤起，链接和 Cookie 已预填到首页。
+3. 发送成功后，桌面应用会显示已预填的链接及本次发送的 Cookie。
 
 > [!NOTE]
-> 请确保已安装并运行 YDL GUI 桌面应用，浏览器才能成功唤起。
+> 请确保已安装 YDL GUI。若应用未运行时发送失败，可手动打开桌面应用后重试。
 
 ## 技术栈
 
