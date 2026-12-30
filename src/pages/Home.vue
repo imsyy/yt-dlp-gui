@@ -97,8 +97,16 @@ const handlePaste = async (): Promise<void> => {
         window.$message.warning(translate("clipboard.invalidUrl"));
         return;
       }
-      batchInput.value = parsedUrls.join("\n");
-      window.$message.success(translate("home.batchPasted", { count: parsedUrls.length }));
+      const existingUrls = new Set(batchUrls.value);
+      const additions = parsedUrls.filter((candidate) => !existingUrls.has(candidate));
+      if (additions.length === 0) return;
+      if (existingUrls.size > 0 && existingUrls.size + additions.length > BATCH_LIMIT) {
+        window.$message.warning(translate("home.batchLimit", { count: BATCH_LIMIT }));
+        return;
+      }
+      batchInput.value +=
+        (batchInput.value && !/\s$/.test(batchInput.value) ? "\n" : "") + additions.join("\n");
+      window.$message.success(translate("home.batchPasted", { count: additions.length }));
     } else {
       if (!isValidUrl(trimmedContent)) {
         window.$message.warning(translate("clipboard.invalidUrl"));
@@ -393,7 +401,8 @@ const handleBatchSearch = async (): Promise<void> => {
       );
     }
     if (quick) {
-      batchInput.value = "";
+      // 已为本轮 Quick 链接创建任务，只移除这些链接，保留期间新增的输入。
+      batchInput.value = batchUrls.value.filter((url) => !preparingTasks.has(url)).join("\n");
     } else {
       // 仅移除已提交的链接；解析失败的链接和期间新增的链接留在首页，避免切页后丢失。
       const remainingUrls = Array.from(new Set([...targetUrls, ...batchUrls.value])).filter(

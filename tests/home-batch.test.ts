@@ -280,6 +280,58 @@ test("Quick partial failure still routes to Downloads and marks failed preparati
 const archiveLinks = (count: number): string[] =>
   Array.from({ length: count }, (_, i) => `https://example.com/archive/${i}`);
 
+test("Batch Paste appends distinct URLs without discarding a staged archive draft or exceeding the limit", async () => {
+  const home = await mountHome();
+  const links = archiveLinks(51);
+  await home.sendArchive(links);
+  expect(home.archiveBatch.remaining).toBe(1);
+  const fullDraft = home.state.batchInput;
+
+  readText.mockResolvedValueOnce(added);
+  await home.state.handlePaste();
+  expect(home.state.batchInput).toBe(fullDraft);
+  expect(home.archiveBatch.remaining).toBe(1);
+  expect(message.warning).toHaveBeenCalledWith({ key: "home.batchLimit", params: { count: 50 } });
+
+  home.state.batchInput = links.slice(0, 49).join("\n");
+  readText.mockResolvedValueOnce(`${links[0]}\n${added}`);
+  await home.state.handlePaste();
+  const updatedDraft = [...links.slice(0, 49), added].join("\n");
+  expect(home.state.batchInput).toBe(updatedDraft);
+  readText.mockResolvedValueOnce(added);
+  await home.state.handlePaste();
+  expect(home.state.batchInput).toBe(updatedDraft);
+  expect(home.archiveBatch.remaining).toBe(1);
+});
+
+test("Quick batch retains unattempted URLs pasted after returning from Downloads", async () => {
+  const home = await mountHome("quick");
+  home.state.batchInput = [success, failed].join("\n");
+  let finish!: (data: FetchedVideoData) => void;
+  fetchVideoInfo
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(null);
+  const parsing = home.state.handleBatchSearch();
+  await settle();
+  expect(home.router.currentRoute.value.name).toBe("downloads");
+  await home.router.push({ name: "home" });
+  await settle();
+  readText.mockResolvedValueOnce(added);
+  await home.state.handlePaste();
+  finish(media(success));
+  await parsing;
+  await settle();
+  expect(home.state.batchInput).toBe(added);
+  expect(createPreparingTask.mock.calls.map(([url]) => url)).toEqual([success, failed]);
+  expect(markPreparationError).toHaveBeenCalledExactlyOnceWith(failed);
+  expect(launchDownload).toHaveBeenCalledTimes(1);
+});
+
 test("Archive Send stages at most 50 URLs, retains the rest across navigation, and never starts parsing on its own", async () => {
   const home = await mountHome();
   const links = archiveLinks(51);
