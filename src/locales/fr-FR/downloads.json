@@ -24,6 +24,7 @@
     "confirmCancelAndDelete": "Voulez-vous vraiment annuler ce téléchargement ?",
     "cancelFailed": "Échec de l'annulation",
     "retryFailed": "Échec de la nouvelle tentative",
+    "prepareRetryHint": "Les tâches dont la préparation a échoué doivent être analysées à nouveau depuis l’accueil. Vérifiez les paramètres de téléchargement avant de continuer.",
     "removeTask": "Supprimer la tâche",
     "confirmRemoveTask": "Voulez-vous retirer cette tâche de la liste ?",
     "alsoDeleteFiles": "Supprimer aussi les fichiers téléchargés",

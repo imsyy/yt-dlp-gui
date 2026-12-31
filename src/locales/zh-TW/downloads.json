@@ -26,6 +26,7 @@
     "confirmCancelAndDelete": "確定要取消此下載任務嗎？",
     "cancelFailed": "取消失敗",
     "retryFailed": "重新下載失敗",
+    "prepareRetryHint": "未完成準備的任務需返回首頁重新解析，請確認下載設定後再提交。",
     "removeTask": "移除任務",
     "confirmRemoveTask": "確定要從列表中移除該任務嗎？",
     "alsoDeleteFiles": "同時刪除已下載的檔案",

@@ -26,6 +26,7 @@
     "confirmCancelAndDelete": "Vuoi davvero annullare questo download?",
     "cancelFailed": "Annullamento non riuscito",
     "retryFailed": "Nuovo tentativo non riuscito",
+    "prepareRetryHint": "Le attività non preparate devono essere analizzate di nuovo dalla schermata iniziale. Controlla le impostazioni di download prima di continuare.",
     "removeTask": "Rimuovi attività",
     "confirmRemoveTask": "Vuoi davvero rimuovere questa attività dall'elenco?",
     "alsoDeleteFiles": "Elimina anche i file scaricati",

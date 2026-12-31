@@ -67,6 +67,8 @@ const renderer = createRenderer<Record<string, never>, Record<string, never>>({
 });
 
 interface HomeState {
+  url: string;
+  handleSearch: () => Promise<void>;
   batchInput: string;
   batchParsing: boolean;
   handleBatchSearch: () => Promise<void>;
@@ -406,4 +408,26 @@ test("An exactly full batch preserves the manual draft and lets the user discard
   expect(home.state.batchInput).toBe(manual);
   expect(home.archiveBatch.remaining).toBe(0);
   expect(fetchVideoInfo).not.toHaveBeenCalled();
+});
+
+test("retrying preparation prefills Home without starting Quick Download or clearing its batch draft", async () => {
+  const home = await mountHome("quick");
+  home.state.batchInput = added;
+  await home.router.push({ name: "downloads" });
+  await settle();
+  await home.router.push({
+    name: "home",
+    query: { url: failed, mode: "standard", prefill: "1" },
+  });
+  await settle();
+  expect(home.state.url).toBe(failed);
+  expect(home.state.batchInput).toBe(added);
+  expect(fetchVideoInfo).not.toHaveBeenCalled();
+  expect(createPreparingTask).not.toHaveBeenCalled();
+  fetchVideoInfo.mockResolvedValueOnce(media(failed));
+  await home.state.handleSearch();
+  await settle();
+  expect(createPreparingTask).toHaveBeenCalledExactlyOnceWith(failed);
+  expect(launchDownload).toHaveBeenCalledTimes(1);
+  expect(home.router.currentRoute.value.name).toBe("downloads");
 });

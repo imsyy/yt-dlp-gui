@@ -26,6 +26,7 @@
     "confirmCancelAndDelete": "Are you sure you want to cancel this download?",
     "cancelFailed": "Failed to cancel",
     "retryFailed": "Failed to retry",
+    "prepareRetryHint": "Tasks that did not finish preparation need to be analyzed again from Home. Review your download settings before submitting.",
     "removeTask": "Remove Task",
     "confirmRemoveTask": "Are you sure you want to remove this task from the list?",
     "alsoDeleteFiles": "Also delete downloaded files",

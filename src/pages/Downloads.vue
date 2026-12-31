@@ -2,6 +2,7 @@
 import { useDownloadStore } from "@/stores/download";
 import { useI18n } from "vue-i18n";
 import { formatDateYMD } from "@/utils/format";
+import { isPreparationTaskId } from "@/utils/taskParams";
 import type { DownloadTask } from "@/types";
 
 const { t } = useI18n();
@@ -52,6 +53,11 @@ const sortedCancelledTasks = computed<DownloadTask[]>(() =>
 /** 仅下载失败/异常的任务 */
 const failedTasks = computed<DownloadTask[]>(() =>
   downloadStore.tasks.filter((downloadTask) => downloadTask.status === "error"),
+);
+
+/** 已解析完成的失败任务才具备完整的重试参数 */
+const retryableFailedTasks = computed(() =>
+  failedTasks.value.filter((task) => !isPreparationTaskId(task.id)),
 );
 
 /** 失败任务按创建时间倒序排列 */
@@ -127,17 +133,22 @@ const handleClearFailed = () => {
   });
 };
 
-/** 重新尝试所有失败的任务 */
+/** 重试已经完成解析的失败任务 */
 const handleRetryAllFailed = () => {
+  const retryable = retryableFailedTasks.value.map((task) => task.id);
+  if (retryable.length === 0) return;
+  const includesPreparation = retryable.length < failedTasks.value.length;
   window.$dialog.info({
     title: t("downloads.retryAll"),
-    content: t("downloads.confirmRetryAllFailed"),
+    content: includesPreparation
+      ? t("downloads.confirmRetryAllFailed") + "\n" + t("downloads.prepareRetryHint")
+      : t("downloads.confirmRetryAllFailed"),
     positiveText: t("downloads.retryAll"),
     negativeText: t("common.cancel"),
     onPositiveClick: async () => {
       try {
-        for (const failedTask of failedTasks.value) {
-          await downloadStore.retryTask(failedTask.id);
+        for (const id of retryable) {
+          await downloadStore.retryTask(id);
         }
       } catch (error: unknown) {
         window.$message.error(
@@ -227,6 +238,7 @@ const handleRetryAllFailed = () => {
                   </n-tag>
                   <n-flex align="center" size="small" style="margin-left: auto">
                     <n-button
+                      v-if="retryableFailedTasks.length > 0"
                       size="tiny"
                       strong
                       secondary
@@ -366,6 +378,7 @@ const handleRetryAllFailed = () => {
                 </n-tag>
                 <n-flex align="center" size="small" style="margin-left: auto">
                   <n-button
+                    v-if="retryableFailedTasks.length > 0"
                     size="tiny"
                     strong
                     secondary

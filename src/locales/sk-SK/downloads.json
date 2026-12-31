@@ -24,6 +24,7 @@
     "confirmCancelAndDelete": "Naozaj chcete zrušiť sťahovanie a odstrániť stiahnuté súbory? Túto akciu nie je možné vrátiť späť.",
     "cancelFailed": "Zrušenie sa nepodarilo",
     "retryFailed": "Opätovný pokus sa nepodaril",
+    "prepareRetryHint": "Úlohy s nedokončenou prípravou je potrebné znova analyzovať na domovskej stránke. Pred odoslaním skontrolujte nastavenia sťahovania.",
     "removeTask": "Odstrániť úlohu",
     "confirmRemoveTask": "Naozaj chcete túto úlohu odstrániť zo zoznamu?",
     "alsoDeleteFiles": "Odstráňte tiež stiahnuté súbory",

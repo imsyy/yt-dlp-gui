@@ -24,6 +24,7 @@
     "confirmCancelAndDelete": "Bạn có chắc chắn muốn hủy tải xuống này không?",
     "cancelFailed": "Hủy thất bại",
     "retryFailed": "Thử lại thất bại",
+    "prepareRetryHint": "Các tác vụ chưa chuẩn bị xong cần được phân tích lại từ trang chủ. Hãy kiểm tra cài đặt tải xuống trước khi gửi.",
     "removeTask": "Gỡ tác vụ",
     "confirmRemoveTask": "Bạn có chắc muốn gỡ tác vụ này khỏi danh sách?",
     "alsoDeleteFiles": "Cũng xóa các tệp đã tải",

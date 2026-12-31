@@ -24,6 +24,7 @@
     "confirmCancelAndDelete": "Biztosan meg akarja szakítani ezt a letöltést?",
     "cancelFailed": "A megszakítás meghiúsult",
     "retryFailed": "Az újrapróbálás meghiúsult",
+    "prepareRetryHint": "A nem teljesen előkészített feladatokat a kezdőlapon újra elemezni kell. Beküldés előtt ellenőrizd a letöltési beállításokat.",
     "removeTask": "Feladat eltávolítása",
     "confirmRemoveTask": "Biztosan el akarja távolítani ezt a feladatot a listából?",
     "alsoDeleteFiles": "Letöltött fájlok törlése",
