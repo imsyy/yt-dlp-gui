@@ -7,6 +7,7 @@ import { useVideoStore } from "@/stores/video";
 import { createPendingItem, usePendingStore } from "@/stores/pending";
 import { useHistoryStore } from "@/stores/history";
 import { useSettingStore } from "@/stores/setting";
+import { useStatusStore } from "@/stores/status";
 import { useDownloadLauncher } from "@/composables/useDownloadLauncher";
 import { useI18n } from "vue-i18n";
 import type { FetchedVideoData, HomeMode } from "@/types";
@@ -18,13 +19,16 @@ const videoStore = useVideoStore();
 const pendingStore = usePendingStore();
 const historyStore = useHistoryStore();
 const settingStore = useSettingStore();
+const statusStore = useStatusStore();
 const { createPreparingTask, markPreparationError, launchDownload } = useDownloadLauncher();
 
 const url = ref("");
 const archiveBatch = useArchiveBatchStore();
 const { batchInput, batchParsing, batchUrls } = storeToRefs(archiveBatch);
 const showQuickSettings = ref(false);
-const isBusy = computed(() => videoStore.fetching || batchParsing.value);
+const isBusy = computed(
+  () => statusStore.singleSubmitting || videoStore.fetching || batchParsing.value,
+);
 
 const historyIndex = ref(-1);
 const showHistory = ref(false);
@@ -307,26 +311,31 @@ const handleSearch = async (): Promise<void> => {
   if (!ensureQuickDownloadConfigured()) return;
   const quick = settingStore.homeDownloadBehavior === "quick";
   const fastPlaylistMode = !quick && settingStore.fastPlaylistAnalysis;
-  const preparingTaskId = quick ? await createPreparingTask(trimmedUrl) : undefined;
-  if (preparingTaskId) await router.push({ name: "downloads" });
-  const fetchedData = await videoStore.fetchVideoInfo(trimmedUrl, {
-    fastPlaylist: fastPlaylistMode,
-    customArgs: quick
-      ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
-      : settingStore.defaultCustomArgs,
-  });
-  if (fetchedData) {
-    if (preparingTaskId && fetchedData.playlistIncomplete) {
-      window.$message.warning(translate("home.playlistIncomplete"));
+  statusStore.singleSubmitting = true;
+  try {
+    const preparingTaskId = quick ? await createPreparingTask(trimmedUrl) : undefined;
+    if (preparingTaskId) await router.push({ name: "downloads" });
+    const fetchedData = await videoStore.fetchVideoInfo(trimmedUrl, {
+      fastPlaylist: fastPlaylistMode,
+      customArgs: quick
+        ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
+        : settingStore.defaultCustomArgs,
+    });
+    if (fetchedData) {
+      if (preparingTaskId && fetchedData.playlistIncomplete) {
+        window.$message.warning(translate("home.playlistIncomplete"));
+      }
+      historyStore.add(trimmedUrl, fetchedData.videoInfo.title);
+      const hasSubmitted = await handleParsedData(fetchedData, quick, preparingTaskId);
+      if (hasSubmitted) {
+        archiveBatch.removeSubmitted([trimmedUrl]);
+        if (!quick) router.push({ name: "pending" });
+      }
+    } else if (preparingTaskId) {
+      await markPreparationError(preparingTaskId);
     }
-    historyStore.add(trimmedUrl, fetchedData.videoInfo.title);
-    const hasSubmitted = await handleParsedData(fetchedData, quick, preparingTaskId);
-    if (hasSubmitted) {
-      archiveBatch.removeSubmitted([trimmedUrl]);
-      if (!quick) router.push({ name: "pending" });
-    }
-  } else if (preparingTaskId) {
-    await markPreparationError(preparingTaskId);
+  } finally {
+    statusStore.singleSubmitting = false;
   }
 };
 
@@ -490,7 +499,7 @@ const handleBatchSearch = async (): Promise<void> => {
                 strong
                 secondary
                 round
-                :loading="videoStore.fetching"
+                :loading="statusStore.singleSubmitting || videoStore.fetching"
                 :disabled="!url.trim() || isBusy"
                 @click="handleSearch"
               >
