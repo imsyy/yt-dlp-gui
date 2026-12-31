@@ -28,6 +28,11 @@ const {
     quickCustomArgs: "",
     defaultDownloadMode: "default",
     quickDownloadMode: "default",
+    quickMaxHeight: 720,
+    quickEmbedChapters: false,
+    quickFfmpegArgs: "",
+    outputTemplate: "%(title)s.%(ext)s",
+    proxy: "",
   },
   fetchVideoInfo: vi.fn(),
   readText: vi.fn(),
@@ -172,7 +177,17 @@ const mountHome = async (behavior: HomeDownloadBehavior = "pending") => {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  settings.homeMode = "batch";
+  Object.assign(settings, {
+    homeMode: "batch",
+    downloadDir: "/downloads",
+    quickDownloadMode: "default",
+    quickCustomArgs: "",
+    quickEmbedChapters: false,
+    quickMaxHeight: 720,
+    quickFfmpegArgs: "",
+    outputTemplate: "%(title)s.%(ext)s",
+    proxy: "",
+  });
   vi.stubGlobal("window", {
     $message: message,
     $dialog: { warning: vi.fn(({ onPositiveClick }) => onPositiveClick()) },
@@ -429,7 +444,7 @@ test("retrying preparation prefills Home without starting Quick Download or clea
   fetchVideoInfo.mockResolvedValueOnce(media(failed));
   await home.state.handleSearch();
   await settle();
-  expect(createPreparingTask).toHaveBeenCalledExactlyOnceWith(failed);
+  expect(createPreparingTask).toHaveBeenCalledExactlyOnceWith(failed, expect.any(Object));
   expect(launchDownload).toHaveBeenCalledTimes(1);
   expect(home.router.currentRoute.value.name).toBe("downloads");
 });
@@ -478,3 +493,90 @@ test("single Quick submit stays exclusive across preparation and navigation, the
   expect(fetchVideoInfo).toHaveBeenCalledTimes(2);
   expect(launchDownload).toHaveBeenCalledTimes(2);
 });
+
+test.each(["standard", "batch"] as const)(
+  "Quick %s preserves submitted options during preparation and analysis",
+  async (mode) => {
+    const home = await mountHome("quick");
+    settings.homeMode = mode;
+    const urls = mode === "batch" ? [success, failed] : [success];
+    home.state.batchInput = urls.join("\n");
+    home.state.url = success;
+    Object.assign(settings, {
+      quickDownloadMode: "video",
+      quickCustomArgs: "--sleep-requests 2",
+      quickEmbedChapters: true,
+      quickFfmpegArgs: "-threads 2",
+    });
+    createPreparingTask.mockImplementationOnce(async (url: string) => {
+      Object.assign(settings, {
+        downloadDir: "/new",
+        quickDownloadMode: "audio",
+        quickMaxHeight: 2160,
+        quickCustomArgs: "--sleep-requests 5",
+        quickEmbedChapters: false,
+        quickFfmpegArgs: "-threads 4",
+        outputTemplate: "%(id)s.%(ext)s",
+        proxy: "http://localhost:8080",
+      });
+      return url;
+    });
+    fetchVideoInfo.mockImplementation(async (url: string, options) => ({
+      ...media(url),
+      analysisCustomArgs: options.customArgs,
+      videoFormats: [2160, 720].map((height) => ({
+        format_id: String(height),
+        ext: "mp4",
+        resolution: String(height),
+        height,
+        width: (height * 16) / 9,
+        fps: 30,
+        vcodec: "h264",
+        acodec: "none",
+        filesize: null,
+        filesize_approx: null,
+        format_note: "",
+        tbr: null,
+        abr: null,
+      })),
+    }));
+    if (mode === "batch") await home.state.handleBatchSearch();
+    else await home.state.handleSearch();
+
+    expect(fetchVideoInfo.mock.calls.map(([, options]) => options.customArgs)).toEqual(
+      urls.map(() => "--sleep-requests 2"),
+    );
+    expect(fetchVideoInfo.mock.calls.map(([, options]) => options.proxy)).toEqual(
+      urls.map(() => null),
+    );
+    expect(launchDownload).toHaveBeenCalledTimes(urls.length);
+    for (const [item, , preferences] of launchDownload.mock.calls) {
+      expect(item).toMatchObject({
+        downloadMode: "video",
+        selectedVideoFormat: "720",
+        customArgs: "--sleep-requests 2",
+        embedChapters: true,
+        ffmpegArgs: "-threads 2",
+      });
+      expect(preferences).toMatchObject({
+        downloadDir: "/downloads",
+        outputTemplate: "%(title)s.%(ext)s",
+      });
+    }
+
+    await home.router.push({ name: "home" });
+    await settle();
+    home.state.url = added;
+    settings.homeMode = "standard";
+    await home.state.handleSearch();
+    expect(launchDownload.mock.lastCall?.[0]).toMatchObject({
+      downloadMode: "audio",
+      customArgs: "--sleep-requests 5",
+      embedChapters: false,
+    });
+    expect(launchDownload.mock.lastCall?.[2]).toMatchObject({
+      downloadDir: "/new",
+      proxy: "http://localhost:8080",
+    });
+  },
+);

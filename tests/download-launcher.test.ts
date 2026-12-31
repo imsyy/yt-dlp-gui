@@ -2,8 +2,18 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { useDownloadLauncher } from "@/composables/useDownloadLauncher";
 import type { PendingItem } from "@/types";
+import { captureDownloadPreferences } from "@/utils/download-preferences";
+import { useSettingStore } from "@/stores/setting";
 
-const { status, addTask, tasks } = vi.hoisted(() => ({
+const { status, addTask, tasks, settings } = vi.hoisted(() => ({
+  settings: {
+    downloadDir: "C:/Downloads",
+    outputTemplate: "%(title)s.%(ext)s",
+    filenamePrefix: "",
+    filenameSuffix: "",
+    proxy: "",
+    noOverwrites: false,
+  },
   status: { showFfmpegSetupModal: false },
   addTask: vi.fn(),
   tasks: [] as { id: string; status: string; error?: string }[],
@@ -11,12 +21,7 @@ const { status, addTask, tasks } = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/stores/setting", () => ({
-  useSettingStore: () => ({
-    downloadDir: "C:/Downloads",
-    outputTemplate: "%(title)s.%(ext)s",
-    filenamePrefix: "",
-    filenameSuffix: "",
-  }),
+  useSettingStore: () => settings,
 }));
 vi.mock("@/stores/status", () => ({ useStatusStore: () => status }));
 vi.mock("@/stores/download", () => ({
@@ -28,6 +33,14 @@ vi.mock("@/stores/video", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  Object.assign(settings, {
+    downloadDir: "C:/Downloads",
+    outputTemplate: "%(title)s.%(ext)s",
+    filenamePrefix: "",
+    filenameSuffix: "",
+    proxy: "",
+    noOverwrites: false,
+  });
   addTask.mockReset();
   addTask.mockResolvedValue("started");
   tasks.splice(0);
@@ -307,4 +320,28 @@ test("a missing capped video selection cannot submit an unrestricted download", 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("Quick launcher keeps the submitted destination, template and overwrite policy", async () => {
+  const preferences = captureDownloadPreferences(useSettingStore());
+  const launcher = useDownloadLauncher();
+  Object.assign(settings, {
+    downloadDir: "D:/Other",
+    outputTemplate: "%(id)s.%(ext)s",
+    proxy: "http://localhost:8080",
+    noOverwrites: true,
+  });
+  const preparing = await launcher.createPreparingTask("https://example.com/video", preferences);
+  expect(addTask.mock.lastCall?.[0].params).toMatchObject({
+    downloadDir: "C:/Downloads",
+    proxy: null,
+    noOverwrites: false,
+  });
+  expect(await launcher.launchDownload(createItem(), preparing, preferences)).toBe("started");
+  expect(addTask.mock.lastCall?.[0].params).toMatchObject({
+    downloadDir: "C:/Downloads",
+    outputTemplate: "%(title)s.%(ext)s",
+    proxy: null,
+    noOverwrites: false,
+  });
 });

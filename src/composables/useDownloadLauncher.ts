@@ -13,6 +13,7 @@ import { getPlaylistDownloadOptions } from "@/utils/playlist";
 import { isValidTimeRange } from "@/utils/validate";
 import { getVideoQualityResolution, hasMissingStandardVideoSelection } from "@/utils/formats";
 import type { DownloadTask, FfmpegStatus, PendingItem } from "@/types";
+import type { DownloadPreferences } from "@/utils/download-preferences";
 
 export type DownloadLaunchResult =
   | "started"
@@ -73,7 +74,10 @@ export const useDownloadLauncher = () => {
     return parts.join(" ") || t("detail.defaultQuality");
   };
 
-  const createPreparingTask = async (url: string): Promise<string> => {
+  const createPreparingTask = async (
+    url: string,
+    preferences: DownloadPreferences = settingStore,
+  ): Promise<string> => {
     const taskId = `prepare_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     await downloadStore.addTask({
       id: taskId,
@@ -91,16 +95,16 @@ export const useDownloadLauncher = () => {
       createdAt: Date.now(),
       params: {
         url,
-        downloadDir: settingStore.downloadDir,
-        downloadMode: settingStore.quickDownloadMode,
+        downloadDir: preferences.downloadDir,
+        downloadMode: preferences.quickDownloadMode,
         videoFormat: null,
         audioFormat: null,
         cookieFile: null,
         cookieBrowser: null,
-        proxy: settingStore.proxy || null,
+        proxy: preferences.proxy || null,
         outputTemplate: null,
         concurrentFragments: null,
-        noOverwrites: settingStore.noOverwrites,
+        noOverwrites: preferences.noOverwrites,
         embedSubs: false,
         embedThumbnail: false,
         writeThumbnail: false,
@@ -139,6 +143,7 @@ export const useDownloadLauncher = () => {
   const launchDownload = async (
     item: PendingItem,
     preparingTaskId?: string,
+    preferences: DownloadPreferences = settingStore,
   ): Promise<DownloadLaunchResult> => {
     const { ffmpegArgs, customArgs } = item;
     const playlistOptions = getPlaylistDownloadOptions(item.isPlaylist, item.selectedPlaylistItems);
@@ -158,7 +163,7 @@ export const useDownloadLauncher = () => {
       if (preparingTaskId) await markPreparationError(preparingTaskId);
       return "failed";
     }
-    if (!settingStore.downloadDir) {
+    if (!preferences.downloadDir) {
       window.$message.warning(t("detail.setDownloadDirFirst"));
       return "missing-directory";
     }
@@ -202,10 +207,10 @@ export const useDownloadLauncher = () => {
     const taskId = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const { cookieFile, cookieBrowser } = await videoStore.getCookieArgs();
     const outputTemplate = composeOutputTemplate(
-      settingStore.outputTemplate,
-      settingStore.filenamePrefix,
-      settingStore.filenameSuffix,
-      item.isPlaylist && settingStore.playlistSubfolders,
+      preferences.outputTemplate,
+      preferences.filenamePrefix,
+      preferences.filenameSuffix,
+      item.isPlaylist && preferences.playlistSubfolders,
     );
     // 非法文件名模板直接拦截，避免发给 yt-dlp 后报晦涩的格式错误
     const templateError = validateOutputTemplate(outputTemplate);
@@ -218,17 +223,17 @@ export const useDownloadLauncher = () => {
     }
     const params = {
       url: item.url,
-      downloadDir: settingStore.downloadDir,
+      downloadDir: preferences.downloadDir,
       downloadMode: item.downloadMode,
       videoFormat: item.selectedVideoFormat || null,
       videoHasAudio,
       audioFormat: item.selectedAudioFormat || null,
       cookieFile,
       cookieBrowser,
-      proxy: settingStore.proxy || null,
+      proxy: preferences.proxy || null,
       outputTemplate,
-      concurrentFragments: settingStore.concurrentFragments || null,
-      noOverwrites: settingStore.noOverwrites,
+      concurrentFragments: preferences.concurrentFragments || null,
+      noOverwrites: preferences.noOverwrites,
       embedSubs: item.embedSubs,
       embedThumbnail: item.embedThumbnail,
       writeThumbnail: item.writeThumbnail,

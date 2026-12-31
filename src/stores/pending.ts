@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { useSettingStore } from "@/stores/setting";
+import type { DownloadPreferences } from "@/utils/download-preferences";
 import {
   getCodecKey,
   selectPreferredAudioFormat,
@@ -64,8 +65,11 @@ const selectSubtitleInAppLanguage = (info: VideoInfo, locale: string): string[] 
  * @param quick 是否采用快速下载预设配置
  * @returns 初始化后的待下载项
  */
-export const createPendingItem = (data: FetchedVideoData, quick = false): PendingItem => {
-  const settingStore = useSettingStore();
+export const createPendingItem = (
+  data: FetchedVideoData,
+  quick = false,
+  settingStore: DownloadPreferences = useSettingStore(),
+): PendingItem => {
   const standardVideoQuality =
     !quick && !data.isPlaylist && settingStore.standardMaxHeight > 0
       ? {
