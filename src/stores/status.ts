@@ -5,6 +5,9 @@ import type { ToolUpdateCheck } from "@/types";
  * 运行时界面状态与弹窗交互 Store
  */
 export const useStatusStore = defineStore("status", () => {
+  /** 首页单条链接提交状态，切页期间仍有效 */
+  const singleSubmitting = ref(false);
+
   /** Cookie 设置弹窗 */
   const showCookieModal = ref(false);
 
@@ -33,6 +36,7 @@ export const useStatusStore = defineStore("status", () => {
   });
 
   return {
+    singleSubmitting,
     showCookieModal,
     showUpdateModal,
     updateVersion,

@@ -69,6 +69,8 @@ const renderer = createRenderer<Record<string, never>, Record<string, never>>({
 interface HomeState {
   url: string;
   handleSearch: () => Promise<void>;
+  handleKeydown: (event: KeyboardEvent) => void;
+  isBusy: boolean;
   batchInput: string;
   batchParsing: boolean;
   handleBatchSearch: () => Promise<void>;
@@ -430,4 +432,49 @@ test("retrying preparation prefills Home without starting Quick Download or clea
   expect(createPreparingTask).toHaveBeenCalledExactlyOnceWith(failed);
   expect(launchDownload).toHaveBeenCalledTimes(1);
   expect(home.router.currentRoute.value.name).toBe("downloads");
+});
+
+test("single Quick submit stays exclusive across preparation and navigation, then permits another submit", async () => {
+  const home = await mountHome("quick");
+  settings.homeMode = "standard";
+  home.state.url = success;
+  let finishPreparation!: (id: string) => void;
+  let finishLaunch!: (result: string) => void;
+  createPreparingTask.mockImplementationOnce(
+    () =>
+      new Promise<string>((resolve) => {
+        finishPreparation = resolve;
+      }),
+  );
+  launchDownload.mockImplementationOnce(
+    () =>
+      new Promise<string>((resolve) => {
+        finishLaunch = resolve;
+      }),
+  );
+  fetchVideoInfo.mockResolvedValue(media(success));
+
+  const submission = home.state.handleSearch();
+  home.state.handleKeydown({ key: "Enter" } as KeyboardEvent);
+  expect(createPreparingTask).toHaveBeenCalledTimes(1);
+  expect(home.state.isBusy).toBe(true);
+  finishPreparation("prepare_first");
+  await settle();
+  expect(home.router.currentRoute.value.name).toBe("downloads");
+  expect(launchDownload).toHaveBeenCalledTimes(1);
+
+  await home.router.push({ name: "home" });
+  await settle();
+  home.state.url = success;
+  expect(home.state.isBusy).toBe(true);
+  await home.state.handleSearch();
+  expect(createPreparingTask).toHaveBeenCalledTimes(1);
+
+  finishLaunch("failed");
+  await submission;
+  expect(home.state.isBusy).toBe(false);
+  await home.state.handleSearch();
+  expect(createPreparingTask).toHaveBeenCalledTimes(2);
+  expect(fetchVideoInfo).toHaveBeenCalledTimes(2);
+  expect(launchDownload).toHaveBeenCalledTimes(2);
 });
