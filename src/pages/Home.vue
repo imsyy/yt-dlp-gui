@@ -11,6 +11,7 @@ import { useStatusStore } from "@/stores/status";
 import { useDownloadLauncher } from "@/composables/useDownloadLauncher";
 import { useI18n } from "vue-i18n";
 import type { FetchedVideoData, HomeMode } from "@/types";
+import { captureDownloadPreferences, type DownloadPreferences } from "@/utils/download-preferences";
 
 const { t: translate, tm: translateMessage } = useI18n();
 const router = useRouter();
@@ -267,19 +268,25 @@ watch(
  * @param videoData 解析成功的视频详细元数据
  * @param quick 是否直接启动下载
  * @param preparingTaskId 提前占位的准备中任务 ID（可选）
+ * @param preferences 本轮快速下载提交时的参数快照
  * @returns Promise<boolean> 是否成功提交处理
  */
 const handleParsedData = async (
   videoData: FetchedVideoData,
   quick: boolean,
   preparingTaskId?: string,
+  preferences?: DownloadPreferences,
 ): Promise<boolean> => {
   if (!quick) {
     pendingStore.add(videoData);
     return true;
   }
 
-  const downloadResult = await launchDownload(createPendingItem(videoData, true), preparingTaskId);
+  const downloadResult = await launchDownload(
+    createPendingItem(videoData, true, preferences),
+    preparingTaskId,
+    preferences,
+  );
   return downloadResult === "started" || downloadResult === "queued";
 };
 
@@ -310,23 +317,25 @@ const handleSearch = async (): Promise<void> => {
   }
   if (!ensureQuickDownloadConfigured()) return;
   const quick = settingStore.homeDownloadBehavior === "quick";
+  const preferences = quick ? captureDownloadPreferences(settingStore) : undefined;
   const fastPlaylistMode = !quick && settingStore.fastPlaylistAnalysis;
   statusStore.singleSubmitting = true;
   try {
-    const preparingTaskId = quick ? await createPreparingTask(trimmedUrl) : undefined;
+    const preparingTaskId = quick ? await createPreparingTask(trimmedUrl, preferences) : undefined;
     if (preparingTaskId) await router.push({ name: "downloads" });
     const fetchedData = await videoStore.fetchVideoInfo(trimmedUrl, {
       fastPlaylist: fastPlaylistMode,
-      customArgs: quick
-        ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
+      customArgs: preferences
+        ? preferences.quickCustomArgs || preferences.defaultCustomArgs
         : settingStore.defaultCustomArgs,
+      proxy: preferences ? preferences.proxy || null : undefined,
     });
     if (fetchedData) {
       if (preparingTaskId && fetchedData.playlistIncomplete) {
         window.$message.warning(translate("home.playlistIncomplete"));
       }
       historyStore.add(trimmedUrl, fetchedData.videoInfo.title);
-      const hasSubmitted = await handleParsedData(fetchedData, quick, preparingTaskId);
+      const hasSubmitted = await handleParsedData(fetchedData, quick, preparingTaskId, preferences);
       if (hasSubmitted) {
         archiveBatch.removeSubmitted([trimmedUrl]);
         if (!quick) router.push({ name: "pending" });
@@ -358,6 +367,7 @@ const handleBatchSearch = async (): Promise<void> => {
   if (!ensureQuickDownloadConfigured()) return;
 
   const quick = settingStore.homeDownloadBehavior === "quick";
+  const preferences = quick ? captureDownloadPreferences(settingStore) : undefined;
   const fastPlaylistMode = !quick && settingStore.fastPlaylistAnalysis;
   batchParsing.value = true;
   const submittedUrls = new Set<string>();
@@ -366,7 +376,7 @@ const handleBatchSearch = async (): Promise<void> => {
   try {
     if (quick) {
       for (const targetUrl of targetUrls) {
-        preparingTasks.set(targetUrl, await createPreparingTask(targetUrl));
+        preparingTasks.set(targetUrl, await createPreparingTask(targetUrl, preferences));
       }
     }
     if (preparingTasks.size > 0) await router.push({ name: "downloads" });
@@ -374,13 +384,16 @@ const handleBatchSearch = async (): Promise<void> => {
       const fetchedData = await videoStore.fetchVideoInfo(targetUrl, {
         silent: true,
         fastPlaylist: fastPlaylistMode,
-        customArgs: quick
-          ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
+        customArgs: preferences
+          ? preferences.quickCustomArgs || preferences.defaultCustomArgs
           : settingStore.defaultCustomArgs,
+        proxy: preferences ? preferences.proxy || null : undefined,
       });
       if (fetchedData) {
         historyStore.add(targetUrl, fetchedData.videoInfo.title);
-        if (await handleParsedData(fetchedData, quick, preparingTasks.get(targetUrl))) {
+        if (
+          await handleParsedData(fetchedData, quick, preparingTasks.get(targetUrl), preferences)
+        ) {
           submittedUrls.add(targetUrl);
           if (fetchedData.playlistIncomplete) incompleteCount += 1;
         }
