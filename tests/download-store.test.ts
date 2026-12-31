@@ -301,20 +301,76 @@ test("clearing a failed task during retry deletes the committed replacement with
 
 test("preparing replacements are kept out of the queue until their new row is saved", async () => {
   const store = await readyStore();
-  await store.addTask(createTask("preparing", "preparing"));
-  const deleting = deferred();
+  await store.addTask(createTask("prepare_first", "preparing"));
+  const saving = deferred();
   vi.mocked(invoke).mockImplementation(async (command) => {
-    if (command === "db_delete_task") await deleting.promise;
+    if (command === "db_replace_task") await saving.promise;
   });
-  const replacing = store.addTask(createTask("ready"), "preparing");
-  await vi.waitFor(() => expect(store.tasks[0].id).toBe("ready"));
+  const replacing = store.addTask(createTask("ready"), "prepare_first");
+  await vi.waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith("db_replace_task", {
+      oldId: "prepare_first",
+      expectedStatus: "preparing",
+      task: expect.objectContaining({ id: "ready", status: "queued" }),
+    }),
+  );
+  expect(store.tasks[0].id).toBe("prepare_first");
   mockState.settings.maxConcurrent = 4;
   await nextTick();
   expect(starts()).toHaveLength(0);
-  deleting.resolve();
+  saving.resolve();
   expect(await replacing).toBe("started");
   expect(store.tasks).toHaveLength(1);
+  expect(store.tasks[0].id).toBe("ready");
   expect(starts()).toHaveLength(1);
+});
+
+test("failed preparation replacement retains the durable recovery record", async () => {
+  const store = await readyStore();
+  const original = createTask("prepare_first", "preparing");
+  await store.addTask(original);
+  const persisted = new Map([[original.id, structuredClone(original)]]);
+  vi.mocked(invoke).mockImplementation(async (command, args) => {
+    if (command === "db_delete_task") {
+      persisted.delete((args as { id: string }).id);
+    }
+    if (command === "db_replace_task" || command === "db_upsert_task") {
+      throw new Error("disk full");
+    }
+    if (command === "db_get_tasks") {
+      // The backend marks interrupted preparing and queued tasks as error at startup.
+      return [...persisted.values()].map((task) => ({ ...task, status: "error" }));
+    }
+  });
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await store.addTask(createTask("ready"), original.id)).toBe("failed");
+    expect(store.tasks[0]).toMatchObject({ id: original.id, status: "error" });
+    expect(starts()).toHaveLength(0);
+    await store.loadTasks();
+    expect(store.tasks.map(({ id }) => id)).toEqual([original.id]);
+  } finally {
+    consoleError.mockRestore();
+  }
+});
+
+test("removing preparation during replacement waits for the transaction and never starts it", async () => {
+  const store = await readyStore();
+  await store.addTask(createTask("prepare_first", "preparing"));
+  const saving = deferred();
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "db_replace_task") await saving.promise;
+  });
+  const replacing = store.addTask(createTask("ready"), "prepare_first");
+  await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("db_replace_task", expect.anything()));
+  const removing = store.removeTask("prepare_first");
+  expect(await store.addTask(createTask("duplicate"), "prepare_first")).toBe("failed");
+  saving.resolve();
+  expect(await replacing).toBe("failed");
+  await removing;
+  expect(store.tasks).toHaveLength(0);
+  expect(starts()).toHaveLength(0);
+  expect(invoke).toHaveBeenCalledWith("db_delete_task", { id: "ready" });
 });
 
 test("removing a task waits for older writes and cannot recreate an orphaned row", async () => {

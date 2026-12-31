@@ -258,11 +258,12 @@ pub fn db_delete_task(state: State<'_, DatabaseState>, id: String) -> Result<(),
     Ok(())
 }
 
-/// 原子替换重试任务：失败时保留旧任务和日志。
+/// 原子替换任务：旧行必须存在，可额外校验准备阶段；失败时保留旧行。
 fn replace_task(
     conn: &mut Connection,
     old_id: &str,
     task: &DownloadTaskRecord,
+    expected_status: Option<&str>,
 ) -> Result<(), String> {
     let tx = conn.transaction().map_err(|e| e.to_string())?;
     let exists: bool = tx
@@ -276,8 +277,15 @@ fn replace_task(
         return Err("Retry task ID already exists".to_string());
     }
     upsert_task_internal(&tx, task).map_err(|e| e.to_string())?;
-    tx.execute("DELETE FROM tasks WHERE id = ?1", params![old_id])
+    let deleted = tx
+        .execute(
+            "DELETE FROM tasks WHERE id = ?1 AND (?2 IS NULL OR status = ?2)",
+            params![old_id, expected_status],
+        )
         .map_err(|e| e.to_string())?;
+    if deleted != 1 {
+        return Err("Original task no longer exists or changed status".to_string());
+    }
     tx.commit().map_err(|e| e.to_string())
 }
 
@@ -286,9 +294,10 @@ pub fn db_replace_task(
     state: State<'_, DatabaseState>,
     old_id: String,
     task: DownloadTaskRecord,
+    expected_status: Option<String>,
 ) -> Result<(), String> {
     let mut conn = state.conn.lock().map_err(|e| e.to_string())?;
-    replace_task(&mut conn, &old_id, &task)
+    replace_task(&mut conn, &old_id, &task, expected_status.as_deref())
 }
 
 /// 批量删除指定 ID 的任务
@@ -333,18 +342,49 @@ mod tests {
         )
         .unwrap();
 
-        assert!(replace_task(&mut conn, "old", &replacement).is_err());
+        assert!(replace_task(&mut conn, "old", &replacement, None).is_err());
         let rows = get_all_tasks(&conn).unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].id, original.id);
         assert_eq!(rows[0].logs, original.logs);
 
         conn.execute_batch("DROP TRIGGER fail_delete;").unwrap();
-        replace_task(&mut conn, "old", &replacement).unwrap();
+        replace_task(&mut conn, "old", &replacement, None).unwrap();
         let rows = get_all_tasks(&conn).unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].id, replacement.id);
         assert_eq!(rows[0].status, "queued");
+    }
+
+    #[test]
+    fn preparing_replacement_requires_an_existing_preparing_row() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::db::schema::run_migrations(&conn).unwrap();
+        let mut original = DownloadTaskRecord {
+            id: "prepare_old".to_string(),
+            status: "cancelled".to_string(),
+            ..Default::default()
+        };
+        let replacement = DownloadTaskRecord {
+            id: "new".to_string(),
+            status: "queued".to_string(),
+            ..Default::default()
+        };
+        assert!(replace_task(&mut conn, &original.id, &replacement, Some("preparing")).is_err());
+        assert!(get_all_tasks(&conn).unwrap().is_empty());
+
+        upsert_task_internal(&conn, &original).unwrap();
+        assert!(replace_task(&mut conn, &original.id, &replacement, Some("preparing")).is_err());
+        let rows = get_all_tasks(&conn).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].status, "cancelled");
+
+        original.status = "preparing".to_string();
+        upsert_task_internal(&conn, &original).unwrap();
+        replace_task(&mut conn, &original.id, &replacement, Some("preparing")).unwrap();
+        let rows = get_all_tasks(&conn).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, replacement.id);
     }
 
     fn database_with_tasks() -> Connection {
