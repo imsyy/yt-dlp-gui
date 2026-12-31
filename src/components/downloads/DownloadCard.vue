@@ -6,6 +6,7 @@ import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { useDownloadStore } from "@/stores/download";
 import { useI18n } from "vue-i18n";
 import { formatError } from "@/utils/format";
+import { isPreparationTaskId } from "@/utils/taskParams";
 import { useThumbnail } from "@/composables/useThumbnail";
 import type { DownloadTask } from "@/types";
 
@@ -17,6 +18,8 @@ const props = defineProps<Props>();
 
 const { t } = useI18n();
 const downloadStore = useDownloadStore();
+const router = useRouter();
+const isPreparation = computed(() => isPreparationTaskId(props.task.id));
 
 const coverError = ref(false);
 const { src: thumbnailSrc } = useThumbnail(() => props.task.thumbnail);
@@ -207,8 +210,15 @@ const handleReDownload = () => {
   });
 };
 
-/** 原位重试失败或取消的任务（弹窗二次确认） */
+/** 准备失败的任务返回首页重新解析，其余任务原位重试 */
 const handleRetry = () => {
+  if (isPreparation.value) {
+    void router.push({
+      name: "home",
+      query: { url: props.task.url, mode: "standard", prefill: "1" },
+    });
+    return;
+  }
   window.$dialog.info({
     title: t("downloads.reDownload"),
     content: t("downloads.confirmRetry"),
@@ -408,18 +418,25 @@ const handleRemove = () => {
               trigger="hover"
             >
               <template #trigger>
-                <n-button size="tiny" strong secondary type="primary" @click="handleRetry">
+                <n-button
+                  size="tiny"
+                  strong
+                  secondary
+                  type="primary"
+                  :aria-label="isPreparation ? $t('home.parse') : $t('downloads.reDownload')"
+                  @click="handleRetry"
+                >
                   <template #icon>
                     <n-icon size="16"><icon-mdi-refresh /></n-icon>
                   </template>
                 </n-button>
               </template>
-              {{ $t("downloads.reDownload") }}
+              {{ isPreparation ? $t("home.parse") : $t("downloads.reDownload") }}
             </n-tooltip>
 
             <!-- 编辑失败或取消任务的本次下载参数 -->
             <n-tooltip
-              v-if="task.status === 'error' || task.status === 'cancelled'"
+              v-if="!isPreparation && (task.status === 'error' || task.status === 'cancelled')"
               trigger="hover"
             >
               <template #trigger>

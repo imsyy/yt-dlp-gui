@@ -1,5 +1,8 @@
 import type { DownloadTaskParams } from "@/types";
 
+/** 准备中的占位任务尚未保存完整下载参数，不能作为普通下载直接重试。 */
+export const isPreparationTaskId = (id: string): boolean => id.startsWith("prepare_");
+
 /**
  * 补齐下载任务参数默认值，防止字段缺失导致后端反序列化报错
  *

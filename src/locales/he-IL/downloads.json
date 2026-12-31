@@ -26,6 +26,7 @@
     "confirmCancelAndDelete": "לבטל את ההורדה הזו?",
     "cancelFailed": "הביטול נכשל",
     "retryFailed": "הניסיון החוזר נכשל",
+    "prepareRetryHint": "יש לנתח מחדש בדף הבית משימות שלא הוכנו במלואן. יש לבדוק את הגדרות ההורדה לפני השליחה.",
     "removeTask": "הסרת משימה",
     "confirmRemoveTask": "להסיר את המשימה הזו מהרשימה?",
     "alsoDeleteFiles": "מחיקת הקבצים שהורדו",

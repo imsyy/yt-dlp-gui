@@ -24,6 +24,7 @@
     "confirmCancelAndDelete": "이 다운로드를 취소하시겠습니까?",
     "cancelFailed": "취소에 실패했습니다",
     "retryFailed": "재다운로드에 실패했습니다",
+    "prepareRetryHint": "준비가 완료되지 않은 작업은 홈에서 다시 분석해야 합니다. 제출하기 전에 다운로드 설정을 확인하세요.",
     "removeTask": "작업 제거",
     "confirmRemoveTask": "이 작업을 목록에서 제거하시겠습니까?",
     "alsoDeleteFiles": "다운로드된 파일도 함께 삭제",

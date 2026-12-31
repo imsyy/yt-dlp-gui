@@ -589,3 +589,23 @@ test("edited retries cannot replace parameters of an active task", async () => {
   expect(starts()).toHaveLength(0);
   expect(invoke).not.toHaveBeenCalledWith("db_delete_task", expect.anything());
 });
+
+test("preparation placeholders cannot be retried as resolved downloads", async () => {
+  const store = await readyStore();
+  const preparation = createTask("prepare_failed", "error");
+  const ordinary = createTask("dl_failed", "error");
+  ordinary.params = normalizeTaskParams({
+    url: ordinary.url,
+    videoFormat: "18",
+    embedChapters: true,
+  });
+  store.tasks.push(preparation, ordinary);
+  expect(await store.retryTask(preparation.id)).toBe(false);
+  expect(await store.retryTask(preparation.id, normalizeTaskParams(preparation.params))).toBe(
+    false,
+  );
+  await store.retryAllInterrupted();
+  expect(store.tasks.find((task) => task.id === preparation.id)?.status).toBe("error");
+  expect(starts()).toHaveLength(1);
+  expect(starts()[0][1]).toMatchObject({ params: { videoFormat: "18", embedChapters: true } });
+});

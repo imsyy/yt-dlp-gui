@@ -24,6 +24,7 @@
     "confirmCancelAndDelete": "¿Seguro que quieres cancelar esta descarga?",
     "cancelFailed": "No se pudo cancelar",
     "retryFailed": "No se pudo reintentar la descarga",
+    "prepareRetryHint": "Las tareas que no terminaron de prepararse deben analizarse de nuevo desde Inicio. Revisa los ajustes de descarga antes de enviarlas.",
     "removeTask": "Eliminar tarea",
     "confirmRemoveTask": "¿Deseas eliminar esta tarea de la lista?",
     "alsoDeleteFiles": "Eliminar también los archivos descargados",

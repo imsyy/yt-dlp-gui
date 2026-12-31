@@ -24,6 +24,7 @@
     "confirmCancelAndDelete": "Möchten Sie diesen Download wirklich abbrechen?",
     "cancelFailed": "Abbrechen fehlgeschlagen",
     "retryFailed": "Erneuter Versuch fehlgeschlagen",
+    "prepareRetryHint": "Nicht vollständig vorbereitete Aufgaben müssen auf der Startseite erneut analysiert werden. Prüfen Sie vor dem Absenden die Download-Einstellungen.",
     "removeTask": "Aufgabe entfernen",
     "confirmRemoveTask": "Diese Aufgabe aus der Liste entfernen?",
     "alsoDeleteFiles": "Heruntergeladene Dateien ebenfalls löschen",

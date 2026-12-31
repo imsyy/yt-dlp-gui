@@ -159,7 +159,7 @@ watchEffect((onCleanup) => {
  * 2. 明确指定 standard 模式时，切入标准模式并自动执行单条解析；
  * 3. 未显式指定模式时，尊重当前客户端所处的模式，避免在批量模式下打乱用户界面。
  *
- * @param routeQuery 包含 url、urls、mode 等参数的路由 Query 对象
+ * @param routeQuery 包含 url、urls、mode 等参数的路由 Query 对象，prefill 为 1 时只填入单条链接
  */
 const applyExternalImport = (routeQuery: Record<string, unknown>): void => {
   const targetMode = routeQuery.mode as HomeMode | undefined;
@@ -203,7 +203,11 @@ const applyExternalImport = (routeQuery: Record<string, unknown>): void => {
     settingStore.homeMode = "standard";
     url.value = importedUrls[0];
     historyIndex.value = -1;
-    handleSearch();
+    if (routeQuery.prefill === "1") {
+      window.$message.warning(translate("downloads.prepareRetryHint"));
+    } else {
+      handleSearch();
+    }
   }
 };
 

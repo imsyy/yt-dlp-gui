@@ -26,6 +26,7 @@
     "confirmCancelAndDelete": "このダウンロードタスクをキャンセルしますか？",
     "cancelFailed": "キャンセルに失敗しました",
     "retryFailed": "再ダウンロードに失敗しました",
+    "prepareRetryHint": "準備が完了していないタスクはホームから再解析してください。送信前にダウンロード設定を確認してください。",
     "removeTask": "タスクを削除",
     "confirmRemoveTask": "このタスクをリストから削除しますか？",
     "alsoDeleteFiles": "ダウンロード済みファイルも削除する",

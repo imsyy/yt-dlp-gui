@@ -10,7 +10,7 @@ import {
 import type { DownloadTask, DownloadTaskParams } from "@/types";
 import { useSettingStore } from "@/stores/setting";
 import { formatFileSize } from "@/utils/format";
-import { normalizeTaskParams } from "@/utils/taskParams";
+import { isPreparationTaskId, normalizeTaskParams } from "@/utils/taskParams";
 import { pushTaskLog, trimTaskLogs } from "@/utils/logs";
 import i18n from "@/locales";
 
@@ -431,6 +431,7 @@ export const useDownloadStore = defineStore("download", () => {
     const task = tasks.value.find((taskItem) => taskItem.id === id);
     if (
       !task ||
+      isPreparationTaskId(id) ||
       (task.status !== "error" && task.status !== "cancelled") ||
       retryingTasks.has(id) ||
       pendingTaskIds.has(id) ||

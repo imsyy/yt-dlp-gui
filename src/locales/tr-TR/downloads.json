@@ -26,6 +26,7 @@
     "confirmCancelAndDelete": "Bu indirmeyi iptal etmek istediğinizden emin misiniz?",
     "cancelFailed": "İptal başarısız oldu",
     "retryFailed": "Yeniden deneme başarısız oldu",
+    "prepareRetryHint": "Hazırlığı tamamlanmamış görevler ana sayfada yeniden analiz edilmelidir. Göndermeden önce indirme ayarlarını kontrol edin.",
     "removeTask": "Görevi Kaldır",
     "confirmRemoveTask": "Bu görevi listeden kaldırmak istediğinizden emin misiniz?",
     "alsoDeleteFiles": "İndirilen dosyaları da sil",
