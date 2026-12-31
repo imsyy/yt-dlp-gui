@@ -272,7 +272,9 @@ export const useDownloadLauncher = () => {
 
     const result = await downloadStore.addTask(task, preparingTaskId);
     if (result === "failed") {
-      const failedTask = downloadStore.tasks.find((candidate) => candidate.id === taskId);
+      const failedTask = downloadStore.tasks.find(
+        (candidate) => candidate.id === taskId || candidate.id === preparingTaskId,
+      );
       if (failedTask?.status === "error") {
         window.$message.error(failedTask.error || t("detail.startDownloadFailed"));
       }

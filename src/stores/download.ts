@@ -40,7 +40,7 @@ export const useDownloadStore = defineStore("download", () => {
   const startingIds = reactive(new Set<string>());
   const cancellingIds = reactive(new Set<string>());
   const cancellations = new Map<string, Promise<void>>();
-  const retryingTasks = new Map<string, { cancel: boolean; done: Promise<void> }>();
+  const replacingTasks = new Map<string, { cancel: boolean; done: Promise<void> }>();
   let scheduling: Promise<void> | undefined;
   let scheduleRequested = false;
 
@@ -301,6 +301,59 @@ export const useDownloadStore = defineStore("download", () => {
     }
   };
 
+  /** 等待旧行写入，原子替换任务；取消或移除操作等待替换完成。 */
+  const replaceTask = async (
+    target: DownloadTask,
+    replacement: DownloadTask,
+    expectedStatus?: "preparing",
+  ): Promise<boolean> => {
+    const id = target.id;
+    const newId = replacement.id;
+    pendingTaskIds.add(newId);
+    const replacing: { cancel: boolean; done: Promise<void> } = {
+      cancel: false,
+      done: Promise.resolve().then(async () => {
+        await pendingWrites.get(id);
+        if (!tasks.value.includes(target) || target.id !== id) return;
+        if (expectedStatus && target.status !== expectedStatus) return;
+        if (expectedStatus === "preparing" && replacing.cancel) {
+          target.status = "cancelled";
+          await updateTask(target);
+          return;
+        }
+        try {
+          await invoke("db_replace_task", {
+            oldId: id,
+            task: replacement,
+            ...(expectedStatus ? { expectedStatus } : {}),
+          });
+          Object.assign(target, replacement);
+        } catch (error) {
+          console.error("替换任务失败:", error);
+          if (expectedStatus === "preparing") {
+            // 事务失败保留原占位行；重启时仍可恢复，不能再次插入一个新 ID。
+            target.status = replacing.cancel ? "cancelled" : "error";
+            target.error = replacing.cancel ? undefined : i18n.global.t("downloads.startFailed");
+            if (replacing.cancel) await updateTask(target);
+          }
+          return;
+        }
+        if (replacing.cancel) await cancelTask(newId);
+      }),
+    };
+    replacingTasks.set(id, replacing);
+    try {
+      await replacing.done;
+      return target.id === newId;
+    } catch (error) {
+      console.error("替换任务失败:", error);
+      return false;
+    } finally {
+      pendingTaskIds.delete(newId);
+      replacingTasks.delete(id);
+    }
+  };
+
   /**
    * 添加任务（或替换解析占位），落库成功后统一交给队列调度。
    *
@@ -313,39 +366,40 @@ export const useDownloadStore = defineStore("download", () => {
     preparingTaskId?: string,
   ): Promise<"started" | "queued" | "failed" | "preparing"> => {
     await ready;
+    if (pendingTaskIds.has(task.id) || tasks.value.some((candidate) => candidate.id === task.id)) {
+      return "failed";
+    }
     let target: DownloadTask;
     if (preparingTaskId) {
       const preparing = tasks.value.find((candidate) => candidate.id === preparingTaskId);
-      if (!preparing || preparing.status !== "preparing") return "failed";
-      target = preparing;
-    } else {
-      if (tasks.value.some((candidate) => candidate.id === task.id)) return "failed";
-      tasks.value.unshift(task);
-      target = tasks.value[0];
-    }
-
-    pendingTaskIds.add(task.id);
-    Object.assign(target, task);
-    if (target.status !== "preparing") target.status = "queued";
-    try {
-      if (preparingTaskId) {
-        await pendingWrites.get(preparingTaskId);
-        try {
-          await invoke("db_delete_task", { id: preparingTaskId });
-        } catch {
-          // 旧占位行可能已不存在。
-        }
-      }
-      if (!tasks.value.includes(target)) return "failed";
-      if (!(await persistTask(target))) {
-        if (target.status === "queued" || target.status === "preparing") {
-          target.status = "error";
-          target.error = i18n.global.t("downloads.startFailed");
-        }
+      if (
+        !preparing ||
+        preparing.status !== "preparing" ||
+        replacingTasks.has(preparingTaskId) ||
+        cancellations.has(preparingTaskId)
+      ) {
         return "failed";
       }
-    } finally {
-      pendingTaskIds.delete(task.id);
+      if (!(await replaceTask(preparing, { ...task, status: "queued" }, "preparing"))) {
+        return "failed";
+      }
+      target = preparing;
+    } else {
+      tasks.value.unshift(task);
+      target = tasks.value[0];
+      pendingTaskIds.add(task.id);
+      if (target.status !== "preparing") target.status = "queued";
+      try {
+        if (!(await persistTask(target))) {
+          if (target.status === "queued" || target.status === "preparing") {
+            target.status = "error";
+            target.error = i18n.global.t("downloads.startFailed");
+          }
+          return "failed";
+        }
+      } finally {
+        pendingTaskIds.delete(task.id);
+      }
     }
 
     await tryStartNext();
@@ -375,10 +429,10 @@ export const useDownloadStore = defineStore("download", () => {
    * @returns 取消流程 Promise
    */
   const cancelTask = (id: string): Promise<void> => {
-    const retry = retryingTasks.get(id);
-    if (retry) {
-      retry.cancel = true;
-      return retry.done.catch(() => {});
+    const replacing = replacingTasks.get(id);
+    if (replacing) {
+      replacing.cancel = true;
+      return replacing.done.catch(() => {});
     }
     const existing = cancellations.get(id);
     if (existing) return existing;
@@ -433,7 +487,7 @@ export const useDownloadStore = defineStore("download", () => {
       !task ||
       isPreparationTaskId(id) ||
       (task.status !== "error" && task.status !== "cancelled") ||
-      retryingTasks.has(id) ||
+      replacingTasks.has(id) ||
       pendingTaskIds.has(id) ||
       cancellations.has(id)
     ) {
@@ -466,27 +520,7 @@ export const useDownloadStore = defineStore("download", () => {
       );
     }
 
-    pendingTaskIds.add(newId);
-    const retry: { cancel: boolean; done: Promise<void> } = {
-      cancel: false,
-      done: Promise.resolve().then(async () => {
-        // Drain older writes so they cannot recreate the former task after replacement.
-        await pendingWrites.get(id);
-        await invoke("db_replace_task", { oldId: id, task: replacement });
-        Object.assign(task, replacement);
-        if (retry.cancel) await cancelTask(newId);
-      }),
-    };
-    retryingTasks.set(id, retry);
-    try {
-      await retry.done;
-    } catch (error) {
-      console.error("保存重试任务失败:", error);
-      return false;
-    } finally {
-      pendingTaskIds.delete(newId);
-      retryingTasks.delete(id);
-    }
+    if (!(await replaceTask(task, replacement))) return false;
     await tryStartNext();
     const current = tasks.value.find((candidate) => candidate.id === newId);
     return Boolean(current && current.status !== "error" && current.status !== "cancelled");
@@ -567,9 +601,9 @@ export const useDownloadStore = defineStore("download", () => {
 
   const clearTasks = async (statuses: DownloadTask["status"][]): Promise<void> => {
     const targets = tasks.value.filter((task) => statuses.includes(task.status));
-    const hasRetry = targets.some((task) => retryingTasks.has(task.id));
+    const hasReplacement = targets.some((task) => replacingTasks.has(task.id));
     const cancelling = targets.map((task) => cancelTask(task.id));
-    if (hasRetry) await Promise.all(cancelling);
+    if (hasReplacement) await Promise.all(cancelling);
     const ids = targets.map((task) => task.id);
     tasks.value = tasks.value.filter((task) => !ids.includes(task.id));
     // Pending cancellation and persistence must finish before deletion, or an
