@@ -50,6 +50,7 @@
     "recipePlaylistHint": "画质上限和字幕选择仅适用于单个视频，也支持批量视频链接。",
     "recipePlaylistUnsupported": "请使用单个视频链接，或选择不限画质、不选字幕的预设。",
     "recipeArgsHint": "自定义参数可能覆盖下载选项。解析仍使用常规配置。",
-    "audioQuality": "转换码率"
+    "audioQuality": "转换码率",
+    "noSubtitles": "不下载"
   }
 }

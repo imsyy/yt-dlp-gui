@@ -40,6 +40,7 @@ jobs:
           name: quick-template-ui
           path: |
             .test/template.png
+            .test/narrow.png
             .test/failure.png
             /tmp/presets-vite.log
           include-hidden-files: true

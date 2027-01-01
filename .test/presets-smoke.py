@@ -11,9 +11,9 @@ with sync_playwright() as pw:
     def presets(): return state()["presets"]
     def open_settings():
         page.get_by_role("button",name="Quick download settings",exact=True).click()
-        page.get_by_placeholder("Preset name").wait_for()
+        page.get_by_role("textbox",name="Preset name",exact=True).wait_for()
     def save_as(name):
-        page.get_by_placeholder("Preset name").fill(name)
+        page.get_by_role("textbox",name="Preset name",exact=True).fill(name)
         page.get_by_role("button",name="Save As",exact=True).click()
         page.wait_for_function("(name)=>window.getSettings().presets.some(x=>x.name===name)",arg=name)
     def choose_quality(label):
@@ -21,7 +21,7 @@ with sync_playwright() as pw:
         page.get_by_text(label,exact=True).last.click()
     def save():
         page.get_by_role("button",name="Save",exact=True).click()
-        page.get_by_placeholder("Preset name").wait_for(state="hidden")
+        page.get_by_role("textbox",name="Preset name",exact=True).wait_for(state="hidden")
     try:
         page.goto(url)
         page.get_by_role("button",name="Quick download settings",exact=True).wait_for(timeout=60000)
@@ -37,7 +37,7 @@ with sync_playwright() as pw:
         assert state()["defaultTemplate"]!="%(id)s.%(ext)s"
         page.screenshot(path=".test/template.png")
         save_as("Copy")
-        page.get_by_placeholder("Preset name").fill("Second")
+        page.get_by_role("textbox",name="Preset name",exact=True).fill("Second")
         page.get_by_role("button",name="Rename",exact=True).click()
         page.get_by_role("button",name="Move up",exact=True).click()
         assert [x["name"] for x in presets()]==["Second","480p archive"],presets()
@@ -49,6 +49,11 @@ with sync_playwright() as pw:
         page.get_by_text("480p archive",exact=True).last.click()
         assert state()["id"]==first
         assert abs(page.locator(".input-stage").bounding_box()["height"]-base_height)<1
+        page.set_viewport_size({"width":420,"height":600})
+        assert page.locator(".home-page").evaluate("e=>e.scrollWidth-e.clientWidth<=1")
+        assert abs(page.locator(".input-stage").bounding_box()["height"]-base_height)<1
+        page.screenshot(path=".test/narrow.png")
+        page.set_viewport_size({"width":800,"height":600})
         page.reload()
         page.locator(".settings-action .preset-select").wait_for(timeout=30000)
         assert state()["id"]==first

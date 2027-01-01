@@ -163,7 +163,8 @@ const limitRateOptions = computed(() => [
         <n-flex align="center" :size="6" :wrap="false">
           <n-input
             v-model:value="presetName"
-            :placeholder="$t('downloads.processingPresetName')"
+            :placeholder="$t('detail.processingPresetName')"
+            :input-props="{ 'aria-label': $t('detail.processingPresetName') }"
             size="small"
           />
           <n-button size="small" :disabled="!canCopy" @click="saveCopy">
@@ -329,7 +330,7 @@ const limitRateOptions = computed(() => [
           <n-select
             v-model:value="selected.options.subtitleMode"
             :options="[
-              { label: $t('settings.none'), value: 'none' },
+              { label: $t('home.noSubtitles'), value: 'none' },
               { label: $t('home.recipeSubtitleSidecar'), value: 'app' },
               { label: $t('home.recipeSubtitleEmbed'), value: 'embed' },
             ]"

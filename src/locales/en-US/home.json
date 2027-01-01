@@ -50,6 +50,7 @@
     "recipePlaylistHint": "Quality limits and subtitle selection support individual videos, including batches of video links.",
     "recipePlaylistUnsupported": "Use individual video links, or a template without a quality limit or subtitle selection.",
     "recipeArgsHint": "Custom arguments can override download options. Templates use your normal analysis settings.",
-    "audioQuality": "Conversion bitrate"
+    "audioQuality": "Conversion bitrate",
+    "noSubtitles": "None"
   }
 }
