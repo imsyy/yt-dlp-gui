@@ -76,8 +76,17 @@ with sync_playwright() as pw:
         page.wait_for_function("window.getCalls().filter(x=>x.cmd==='start_download').length===3",timeout=30000)
         retry=page.evaluate("window.getCalls().filter(x=>x.cmd==='start_download').at(-1).args.params")
         assert retry['videoFormat']=="480" and retry['maxVideoResolution']==480 and retry['downloadDir']=="/recipe-folder", retry
+        page.evaluate("window.goHome()")
+        open_settings()
+        choose_quality("Unlimited")
+        save()
+        page.locator("textarea").fill("https://example.invalid/unlimited")
+        page.locator(".input-panel").filter(has=page.locator("textarea")).get_by_role("button",name="Download",exact=True).click()
+        page.wait_for_function("window.getCalls().filter(x=>x.cmd==='start_download').length===4",timeout=30000)
+        unlimited=page.evaluate("window.getCalls().filter(x=>x.cmd==='start_download').at(-1).args.params")
+        assert unlimited["videoFormat"]=="2160" and not unlimited.get("maxVideoResolution"),unlimited
         assert not errors,errors
-        print(json.dumps({"noMatchBlocked":True,"retrySnapshot":True,"templates":"create/copy/rename/reorder/delete/quick select/reload","batch":len(downloads),"sourceResolution":480,"unchangedDefaults":True,"layoutHeight":base_height}))
+        print(json.dumps({"unlimitedHighestQuality":True,"noMatchBlocked":True,"retrySnapshot":True,"templates":"create/copy/rename/reorder/delete/quick select/reload","batch":len(downloads),"sourceResolution":480,"unchangedDefaults":True,"layoutHeight":base_height}))
     except Exception:
         page.screenshot(path=".test/failure.png")
         print("Errors:",errors)

@@ -60,6 +60,38 @@ export const selectVideoFormatWithinQuality = (
   return best?.format_id ?? "";
 };
 
+/** Named templates rank quality consistently, whether or not a limit is set. */
+export const selectTemplateVideoFormat = (
+  formats: VideoFormat[],
+  maxHeight: number,
+  preferredCodec: string,
+  preferredFps: number,
+): string => {
+  let best: VideoFormat | undefined;
+  const rank = (format: VideoFormat) => [
+    getVideoQualityResolution(format.height, format.width) ?? 0,
+    Number(preferredFps > 0 && Math.round(format.fps ?? 0) === preferredFps),
+    Number(getCodecKey(format.vcodec) === preferredCodec),
+    format.fps || 0,
+    format.vbr || format.tbr || 0,
+    format.filesize || format.filesize_approx || 0,
+  ];
+  for (const format of formats) {
+    const resolution = getVideoQualityResolution(format.height, format.width);
+    if (maxHeight > 0 && (resolution == null || resolution > maxHeight)) continue;
+    if (!best) {
+      best = format;
+      continue;
+    }
+    const previous = rank(best);
+    const difference = rank(format)
+      .map((value, index) => value - previous[index])
+      .find(Boolean);
+    if (difference && difference > 0) best = format;
+  }
+  return best?.format_id ?? "";
+};
+
 /** 无匹配画质时不能回退到不受限制的自动下载；手动选择及纯音频下载仍然可用。 */
 export const hasMissingStandardVideoSelection = (item: PendingItem): boolean =>
   Boolean(

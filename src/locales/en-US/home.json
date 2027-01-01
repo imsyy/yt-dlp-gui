@@ -47,10 +47,10 @@
     "preferredAudioCodec": "Audio codec",
     "recipeSubtitleSidecar": "App language (separate file)",
     "recipeSubtitleEmbed": "App language (embed)",
-    "recipePlaylistHint": "Quality limits and subtitle selection support individual videos, including batches of video links.",
+    "recipePlaylistHint": "Playlists use automatic format selection. Quality limits and subtitles require individual video links.",
     "recipePlaylistUnsupported": "Use individual video links, or a template without a quality limit or subtitle selection.",
     "recipeArgsHint": "Custom arguments can override download options. Templates use your normal analysis settings.",
-    "audioQuality": "Conversion bitrate",
+    "audioQuality": "Target bitrate (when encoding)",
     "noSubtitles": "None",
     "recipeVideoOnlyNoMatch": "No video-only format matches this template."
   }

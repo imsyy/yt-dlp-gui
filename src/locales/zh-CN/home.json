@@ -47,10 +47,10 @@
     "preferredAudioCodec": "音频编码",
     "recipeSubtitleSidecar": "界面语言（独立文件）",
     "recipeSubtitleEmbed": "界面语言（嵌入）",
-    "recipePlaylistHint": "画质上限和字幕选择仅适用于单个视频，也支持批量视频链接。",
+    "recipePlaylistHint": "播放列表自动选择格式，画质上限和字幕选择仅支持单个视频链接。",
     "recipePlaylistUnsupported": "请使用单个视频链接，或选择不限画质、不选字幕的预设。",
     "recipeArgsHint": "自定义参数可能覆盖下载选项。解析仍使用常规配置。",
-    "audioQuality": "转换码率",
+    "audioQuality": "目标码率（转码时）",
     "noSubtitles": "不下载",
     "recipeVideoOnlyNoMatch": "没有符合此预设的纯视频格式。"
   }
