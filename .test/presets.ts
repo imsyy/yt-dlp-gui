@@ -1,0 +1,33 @@
+import { createApp, h } from "vue";
+import { createPinia } from "pinia";
+import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
+import { createRouter, createMemoryHistory, RouterView } from "vue-router";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import Home from "@/pages/Home.vue";
+import Provider from "@/components/Provider.vue";
+import i18n, { setI18nLocale } from "@/locales";
+import { useSettingStore } from "@/stores/setting";
+import "@/styles/main.scss";
+mockWindows("main");
+const calls: {cmd:string,args:unknown}[] = [];
+mockIPC((cmd,args) => {
+  calls.push({cmd,args});
+  if (cmd === "plugin:dialog|open") return "/recipe-folder";
+  if (cmd === "db_get_tasks" || cmd === "db_get_history") return [];
+  if (cmd === "fetch_video_info") return {info:{title:"Synthetic fixture",thumbnail:"",duration:50,formats:[{format_id:"360",height:360,width:640,vcodec:"h264",acodec:"aac",ext:"mp4"},{format_id:"480",height:480,width:854,vcodec:"h264",acodec:"aac",ext:"mp4"},{format_id:"2160",height:2160,width:3840,vcodec:"h264",acodec:"aac",ext:"mp4"}],subtitles:{},automatic_captions:{}},playlistIncomplete:false};
+  if (cmd === "get_ffmpeg_status") return {installed:true,runnable:true};
+  return null;
+},{shouldMockEvents:true});
+const pinia = createPinia(); pinia.use(piniaPluginPersistedstate);
+const router = createRouter({history:createMemoryHistory(),routes:[
+  {path:"/",name:"home",component:Home},
+  {path:"/pending",name:"pending",component:{render:()=>h("div","Pending")}},
+  {path:"/downloads",name:"downloads",component:{render:()=>h("div","Downloads")}},
+]});
+const app = createApp({render:()=>h(Provider,null,{default:()=>h("div",{style:"height:100vh"},[h(RouterView)])})});
+app.use(i18n);app.use(pinia);app.use(router);
+setI18nLocale("en-US");
+const settings=useSettingStore(pinia);
+settings.locale="en-US";settings.themeMode="dark";settings.homeDownloadBehavior="quick";settings.showHomeTips=false;settings.downloadDir="/default-folder";
+Object.assign(window,{getSettings:()=>({id:settings.quickPresetId,presets:settings.quickPresets,defaultDir:settings.downloadDir,defaultMode:settings.quickDownloadMode,defaultTemplate:settings.outputTemplate}),getCalls:()=>calls, goHome:()=>router.push({name:"home"})});
+router.push({name:"home"}).then(()=>app.mount("#app"));

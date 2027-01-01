@@ -1,0 +1,73 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import json
+url="http://127.0.0.1:15766/.test/presets.html"
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(headless=True)
+    page=browser.new_page(viewport={"width":800,"height":600})
+    errors=[]
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    def state(): return page.evaluate("window.getSettings()")
+    def presets(): return state()["presets"]
+    def open_settings():
+        page.get_by_role("button",name="Quick download settings",exact=True).click()
+        page.get_by_placeholder("Preset name").wait_for()
+    def save_as(name):
+        page.get_by_placeholder("Preset name").fill(name)
+        page.get_by_role("button",name="Save As",exact=True).click()
+        page.wait_for_function("(name)=>window.getSettings().presets.some(x=>x.name===name)",arg=name)
+    def choose_quality(label):
+        page.get_by_text("Maximum quality",exact=True).locator("..").locator(".n-select").click()
+        page.get_by_text(label,exact=True).last.click()
+    def save():
+        page.get_by_role("button",name="Save",exact=True).click()
+        page.get_by_placeholder("Preset name").wait_for(state="hidden")
+    try:
+        page.goto(url)
+        page.get_by_role("button",name="Quick download settings",exact=True).wait_for(timeout=60000)
+        base_height=page.locator(".input-stage").bounding_box()["height"]
+        open_settings()
+        save_as("480p archive")
+        first=state()["id"]
+        choose_quality("480p")
+        page.get_by_role("button",name="Select",exact=True).click()
+        page.wait_for_function("window.getSettings().presets[0]?.options.downloadDir==='/recipe-folder'")
+        page.get_by_text("Filename",exact=True).locator("..").locator("input").first.fill("%(id)s.%(ext)s")
+        assert state()["defaultDir"]=="/default-folder"
+        assert state()["defaultTemplate"]!="%(id)s.%(ext)s"
+        page.screenshot(path=".test/template.png")
+        save_as("Copy")
+        page.get_by_placeholder("Preset name").fill("Second")
+        page.get_by_role("button",name="Rename",exact=True).click()
+        page.get_by_role("button",name="Move up",exact=True).click()
+        assert [x["name"] for x in presets()]==["Second","480p archive"],presets()
+        page.get_by_role("button",name="Remove",exact=True).click()
+        page.get_by_role("button",name="Confirm",exact=True).click()
+        page.wait_for_function("window.getSettings().presets.length===1 && !window.getSettings().id")
+        save()
+        page.locator(".settings-action .preset-select").click()
+        page.get_by_text("480p archive",exact=True).last.click()
+        assert state()["id"]==first
+        assert abs(page.locator(".input-stage").bounding_box()["height"]-base_height)<1
+        page.reload()
+        page.locator(".settings-action .preset-select").wait_for(timeout=30000)
+        assert state()["id"]==first
+        assert presets()[0]["options"]["quickMaxHeight"]==480
+        assert presets()[0]["options"]["downloadDir"]=="/recipe-folder"
+        page.get_by_role("button",name="Batch",exact=True).click()
+        page.locator("textarea").fill("https://example.invalid/video1\nhttps://example.invalid/video2")
+        page.get_by_role("button",name="Download",exact=True).click()
+        page.wait_for_function("window.getCalls().filter(x=>x.cmd==='start_download').length===2",timeout=30000)
+        downloads=page.evaluate("window.getCalls().filter(x=>x.cmd==='start_download').map(x=>x.args.params)")
+        for task in downloads:
+            assert task['videoFormat']=="480" and task['maxVideoResolution']==480,task
+            assert task['downloadDir']=="/recipe-folder" and task['outputTemplate']=="%(id)s.%(ext)s",task
+        assert not errors,errors
+        print(json.dumps({"templates":"create/copy/rename/reorder/delete/quick select/reload","batch":len(downloads),"sourceResolution":480,"unchangedDefaults":True,"layoutHeight":base_height}))
+    except Exception:
+        page.screenshot(path=".test/failure.png")
+        print("Errors:",errors)
+        print("Page:",page.locator("body").inner_text()[:3000])
+        raise
+    finally:
+        browser.close()
