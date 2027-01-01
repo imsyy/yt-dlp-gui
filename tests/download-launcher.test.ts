@@ -5,7 +5,7 @@ import type { PendingItem } from "@/types";
 import { captureDownloadPreferences } from "@/utils/download-preferences";
 import { useSettingStore } from "@/stores/setting";
 
-const { status, addTask, tasks, settings } = vi.hoisted(() => ({
+const { status, addTask, updateTask, tasks, settings } = vi.hoisted(() => ({
   settings: {
     downloadDir: "C:/Downloads",
     outputTemplate: "%(title)s.%(ext)s",
@@ -16,6 +16,7 @@ const { status, addTask, tasks, settings } = vi.hoisted(() => ({
   },
   status: { showFfmpegSetupModal: false },
   addTask: vi.fn(),
+  updateTask: vi.fn(),
   tasks: [] as { id: string; status: string; error?: string }[],
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -25,7 +26,7 @@ vi.mock("@/stores/setting", () => ({
 }));
 vi.mock("@/stores/status", () => ({ useStatusStore: () => status }));
 vi.mock("@/stores/download", () => ({
-  useDownloadStore: () => ({ addTask, tasks }),
+  useDownloadStore: () => ({ addTask, updateTask, tasks }),
 }));
 vi.mock("@/stores/video", () => ({
   useVideoStore: () => ({ getCookieArgs: async () => ({ cookieFile: null, cookieBrowser: null }) }),
@@ -344,4 +345,28 @@ test("Quick launcher keeps the submitted destination, template and overwrite pol
     proxy: null,
     noOverwrites: false,
   });
+});
+
+test("a failed capped Quick selection leaves a useful persisted error instead of preparing forever", async () => {
+  const warning = vi.fn();
+  vi.stubGlobal("window", { $message: { warning } });
+  const item = createItem({
+    downloadMode: "video",
+    standardVideoQuality: { maxHeight: 480, preferredCodec: "all", manualSelection: false },
+    maxVideoResolution: 480,
+  });
+  tasks.push({ id: "prepare_one", status: "preparing" });
+  try {
+    expect(await useDownloadLauncher().launchDownload(item, "prepare_one")).toBe("failed");
+    expect(updateTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "prepare_one",
+        status: "error",
+        error: "detail.standardQualityNoMatch",
+      }),
+    );
+    expect(addTask).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

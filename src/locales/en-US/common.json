@@ -139,6 +139,7 @@
     "err_run_ffmpeg": "Failed to run FFmpeg",
     "err_run_ffprobe": "Failed to run FFprobe",
     "err_ffprobe_failed": "Failed to probe video metadata",
-    "err_ffmpeg_failed": "FFmpeg processing failed"
+    "err_ffmpeg_failed": "FFmpeg processing failed",
+    "err_recipe_video_selection": "This template requires an eligible individual video format."
   }
 }

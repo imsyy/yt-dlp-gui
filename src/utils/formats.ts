@@ -35,7 +35,10 @@ export const selectVideoFormatWithinQuality = (
   formats: VideoFormat[],
   maxHeight: number,
   preferredCodec: string,
+  preferredFps = 0,
 ): string => {
+  const fpsMatches = (format: VideoFormat) =>
+    preferredFps > 0 && format.fps != null && Math.round(format.fps) === preferredFps;
   let best: VideoFormat | undefined;
   let bestResolution = 0;
   for (const format of formats) {
@@ -45,8 +48,10 @@ export const selectVideoFormatWithinQuality = (
       !best ||
       resolution > bestResolution ||
       (resolution === bestResolution &&
-        getCodecKey(format.vcodec) === preferredCodec &&
-        getCodecKey(best.vcodec) !== preferredCodec)
+        (Number(fpsMatches(format)) > Number(fpsMatches(best)) ||
+          (fpsMatches(format) === fpsMatches(best) &&
+            getCodecKey(format.vcodec) === preferredCodec &&
+            getCodecKey(best.vcodec) !== preferredCodec)))
     ) {
       best = format;
       bestResolution = resolution;

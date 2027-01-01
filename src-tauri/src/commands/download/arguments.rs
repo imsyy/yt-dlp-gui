@@ -136,6 +136,37 @@ fn requires_audio_extraction(params: &DownloadParams) -> bool {
 /// 根据下载模式与格式选择，构建 `-f` 格式参数。
 /// `no_merge` 为 true 时用逗号分别下载各格式，不丢弃已选音轨。
 fn build_format_args(params: &DownloadParams) -> Vec<String> {
+    // A named individual-video recipe must never fall back to an unrestricted video.
+    if let (Some(limit), Some(id)) = (params.max_video_resolution, params.video_format.as_deref()) {
+        if limit > 0
+            && !id.is_empty()
+            && params.no_playlist
+            && params.download_mode != "audio"
+            && !explicitly_extracts_audio(params)
+        {
+            let video = format!(
+                "({id}[height>0][height<={limit}]/{id}[height>0][width>0][width<={limit}])"
+            );
+            let audio = params.audio_format.as_deref().filter(|id| !id.is_empty());
+            let selector = match (params.download_mode.as_str(), audio) {
+                ("video", _) => video,
+                (_, Some(audio)) if params.no_merge => {
+                    format!("{video},{}", audio.replace('+', ","))
+                }
+                (_, Some(audio)) => format!("{video}+{audio}"),
+                (_, None) if params.no_merge || params.video_has_audio => video,
+                (_, None) => format!("{video}[acodec!=none]/{video}+bestaudio"),
+            };
+            let mut args = vec!["-f".into(), selector];
+            if params.download_mode == "default"
+                && !params.no_merge
+                && audio.is_some_and(|id| id.contains('+') || params.video_has_audio)
+            {
+                args.push("--audio-multistreams".into());
+            }
+            return args;
+        }
+    }
     // The first item's videoHasAudio flag cannot describe the same ID in later entries.
     if params.download_mode == "default"
         && !explicitly_extracts_audio(params)
@@ -311,6 +342,13 @@ pub(super) fn build_download_args(
     params: &DownloadParams,
 ) -> Result<Vec<String>, String> {
     validate_time_range(params.start_time, params.end_time)?;
+    if params.max_video_resolution.is_some_and(|limit| limit > 0)
+        && params.download_mode != "audio"
+        && !explicitly_extracts_audio(params)
+        && (!params.no_playlist || params.video_format.as_deref().is_none_or(str::is_empty))
+    {
+        return Err("err_recipe_video_selection".into());
+    }
     let mut args: Vec<String> = vec![
         "--newline".to_string(),
         "--ignore-config".to_string(),  // 忽略用户系统配置，防止干扰 GUI
@@ -464,6 +502,12 @@ fn append_encoding_args(args: &mut Vec<String>, params: &DownloadParams) {
             if !fmt.is_empty() {
                 args.push("--audio-format".to_string());
                 args.push(fmt.clone());
+                if let Some(quality) = params.audio_quality.as_deref().filter(|value| {
+                    !value.is_empty()
+                        && matches!(fmt.as_str(), "opus" | "mp3" | "m4a" | "aac" | "vorbis")
+                }) {
+                    args.extend(["--audio-quality".to_string(), quality.to_string()]);
+                }
             }
         }
     }
@@ -782,6 +826,7 @@ mod ffmpeg_requirement_tests {
             download_dir: ".".to_string(),
             download_mode: "default".to_string(),
             video_format: Some("137".to_string()),
+            max_video_resolution: None,
             video_has_audio: false,
             audio_format: Some("140".to_string()),
             cookie_file: None,
@@ -799,6 +844,7 @@ mod ffmpeg_requirement_tests {
             sponsorblock_remove: false,
             extract_audio: false,
             audio_convert_format: None,
+            audio_quality: None,
             no_merge: false,
             recode_format: None,
             remux_format: None,
@@ -815,6 +861,35 @@ mod ffmpeg_requirement_tests {
             playlist_items: None,
             live_from_start: false,
         }
+    }
+
+    #[test]
+    fn named_recipe_caps_both_orientations_and_never_falls_back_to_best_video() {
+        let mut value = params();
+        value.max_video_resolution = Some(480);
+        value.no_playlist = true;
+        let video = "(137[height>0][height<=480]/137[height>0][width>0][width<=480])";
+        assert_eq!(build_format_args(&value), ["-f", &format!("{video}+140")]);
+        value.audio_format = None;
+        assert_eq!(
+            build_format_args(&value),
+            ["-f", &format!("{video}[acodec!=none]/{video}+bestaudio")]
+        );
+        value.download_mode = "video".into();
+        assert_eq!(build_format_args(&value), ["-f", video]);
+    }
+
+    #[test]
+    fn named_audio_recipe_selects_source_audio_and_conversion_quality() {
+        let mut value = params();
+        value.download_mode = "audio".into();
+        value.extract_audio = true;
+        value.audio_convert_format = Some("opus".into());
+        value.audio_quality = Some("128K".into());
+        assert_eq!(build_format_args(&value), ["-f", "140"]);
+        let mut args = Vec::new();
+        append_encoding_args(&mut args, &value);
+        assert_eq!(args, ["-x", "--audio-format", "opus", "--audio-quality", "128K"]);
     }
 
     #[test]

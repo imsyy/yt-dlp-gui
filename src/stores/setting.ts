@@ -6,6 +6,7 @@ import type {
   HomeMode,
   ProcessingArgs,
   ProcessingPreset,
+  QuickPreset,
   YtdlpChannel,
 } from "@/types";
 
@@ -57,6 +58,11 @@ export const useSettingStore = defineStore(
     const quickLimitRate = ref("");
     const quickFfmpegArgs = ref("");
     const quickCustomArgs = ref("");
+    const quickPresets = ref<QuickPreset[]>([]);
+    const quickPresetId = ref("");
+    const activeQuickPreset = computed(() =>
+      quickPresets.value.find((preset) => preset.id === quickPresetId.value),
+    );
 
     /** 下载目录 */
     const downloadDir = ref("");
@@ -230,6 +236,9 @@ export const useSettingStore = defineStore(
       quickLimitRate,
       quickFfmpegArgs,
       quickCustomArgs,
+      quickPresets,
+      quickPresetId,
+      activeQuickPreset,
       downloadDir,
       cookieMode,
       cookieText,

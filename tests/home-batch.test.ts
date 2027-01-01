@@ -6,7 +6,12 @@ import Home from "@/pages/Home.vue";
 import ChannelArchive from "@/pages/toolbox/ChannelArchive.vue";
 import { useArchiveBatchStore } from "@/stores/archiveBatch";
 import { usePendingStore } from "@/stores/pending";
-import type { ChannelVideoRecord, FetchedVideoData, HomeDownloadBehavior } from "@/types";
+import type {
+  ChannelVideoRecord,
+  FetchedVideoData,
+  HomeDownloadBehavior,
+  QuickPreset,
+} from "@/types";
 
 const {
   settings,
@@ -33,6 +38,7 @@ const {
     quickFfmpegArgs: "",
     outputTemplate: "%(title)s.%(ext)s",
     proxy: "",
+    activeQuickPreset: undefined as QuickPreset | undefined,
   },
   fetchVideoInfo: vi.fn(),
   readText: vi.fn(),
@@ -187,6 +193,7 @@ beforeEach(() => {
     quickFfmpegArgs: "",
     outputTemplate: "%(title)s.%(ext)s",
     proxy: "",
+    activeQuickPreset: undefined,
   });
   vi.stubGlobal("window", {
     $message: message,
@@ -580,3 +587,85 @@ test.each(["standard", "batch"] as const)(
     });
   },
 );
+
+const recipeOptions = (): QuickPreset["options"] => ({
+  downloadDir: "/recipe",
+  outputTemplate: "%(id)s.%(ext)s",
+  filenamePrefix: "",
+  filenameSuffix: "",
+  preferredVideoCodec: "h264",
+  preferredAudioCodec: "all",
+  quickDownloadMode: "default",
+  quickMaxHeight: 480,
+  quickPreferredFps: 0,
+  quickEmbedThumbnail: false,
+  quickWriteThumbnail: false,
+  quickWriteDescription: false,
+  quickEmbedMetadata: false,
+  quickEmbedChapters: true,
+  quickSponsorblockRemove: false,
+  quickNoMerge: false,
+  quickRecodeFormat: "",
+  quickRemuxFormat: "",
+  quickLimitRate: "",
+  quickFfmpegArgs: "",
+  quickCustomArgs: "--sleep-requests 3",
+  audioConvertFormat: "",
+  audioQuality: "",
+  subtitleMode: "none",
+});
+
+test("a capped template rejects a playlist rather than starting an unrestricted download", async () => {
+  const home = await mountHome("quick");
+  settings.activeQuickPreset = { id: "custom", name: "480p", options: recipeOptions() };
+  home.state.batchInput = partial;
+  fetchVideoInfo.mockResolvedValueOnce(media(partial, true));
+  await home.state.handleBatchSearch();
+  expect(launchDownload).not.toHaveBeenCalled();
+  expect(markPreparationError).toHaveBeenCalledWith(partial, {
+    key: "home.recipePlaylistUnsupported",
+    params: undefined,
+  });
+});
+
+test("a batch uses the selected named template even if it changes before preparation finishes", async () => {
+  const home = await mountHome("quick");
+  settings.defaultCustomArgs = "--sleep-requests 1";
+  settings.activeQuickPreset = { id: "custom", name: "480p", options: recipeOptions() };
+  home.state.batchInput = [success, added].join("\n");
+  createPreparingTask.mockImplementationOnce(async (url: string) => {
+    settings.activeQuickPreset!.options.quickDownloadMode = "audio";
+    settings.activeQuickPreset!.options.downloadDir = "/changed";
+    return url;
+  });
+  fetchVideoInfo.mockImplementation(async (url: string) => ({
+    ...media(url),
+    videoFormats: [
+      {
+        format_id: "480",
+        ext: "mp4",
+        resolution: "480p",
+        height: 480,
+        width: 854,
+        vcodec: "h264",
+        acodec: "aac",
+      },
+    ],
+  }));
+  await home.state.handleBatchSearch();
+  expect(launchDownload).toHaveBeenCalledTimes(2);
+  expect(fetchVideoInfo.mock.calls.map(([, options]) => options.customArgs)).toEqual([
+    "--sleep-requests 1",
+    "--sleep-requests 1",
+  ]);
+  for (const [item, , preferences] of launchDownload.mock.calls) {
+    expect(item).toMatchObject({
+      selectedVideoFormat: "480",
+      maxVideoResolution: 480,
+      downloadMode: "default",
+      customArgs: "--sleep-requests 3",
+      embedChapters: true,
+    });
+    expect(preferences.downloadDir).toBe("/recipe");
+  }
+});

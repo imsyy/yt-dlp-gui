@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useSettingStore } from "@/stores/setting";
 import type { HomeDownloadBehavior } from "@/types";
 
+const settingStore = useSettingStore();
 const behavior = defineModel<HomeDownloadBehavior>({ required: true });
 defineEmits<{ settings: [] }>();
 </script>
@@ -50,8 +52,19 @@ defineEmits<{ settings: [] }>();
               </template>
             </n-button>
           </template>
-          {{ $t("home.quickSettings") }}
+          {{ settingStore.activeQuickPreset?.name || $t("home.quickSettings") }}
         </n-tooltip>
+        <n-select
+          v-if="settingStore.quickPresets.length"
+          v-model:value="settingStore.quickPresetId"
+          :options="[
+            { label: $t('common.default'), value: '' },
+            ...settingStore.quickPresets.map(({ id, name }) => ({ label: name, value: id })),
+          ]"
+          :aria-label="$t('home.quickPresets')"
+          size="small"
+          class="preset-select"
+        />
       </span>
     </Transition>
   </div>
@@ -61,11 +74,13 @@ defineEmits<{ settings: [] }>();
 .behavior-controls {
   display: flex;
   align-items: center;
+  min-width: 0;
   gap: 6px;
 }
 
 .behavior-tabs {
   width: 76px;
+  flex-shrink: 0;
   --n-tab-border-radius: 25px;
 }
 
@@ -75,7 +90,15 @@ defineEmits<{ settings: [] }>();
 
 .settings-action {
   display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   transform-origin: left center;
+}
+
+.preset-select {
+  width: 128px;
+  min-width: 0;
 }
 
 .settings-pop-enter-active,

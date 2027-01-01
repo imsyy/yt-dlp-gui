@@ -37,6 +37,19 @@
       "Make sure to set a download directory before downloading",
       "Installing Deno runtime is recommended for YouTube to get full format list",
       "Use keyboard Up/Down keys to browse parse history"
-    ]
+    ],
+    "quickPresets": "Templates",
+    "renamePreset": "Rename",
+    "movePresetUp": "Move up",
+    "movePresetDown": "Move down",
+    "removePresetConfirm": "Delete this template?",
+    "preferredVideoCodec": "Video codec",
+    "preferredAudioCodec": "Audio codec",
+    "recipeSubtitleSidecar": "App language (separate file)",
+    "recipeSubtitleEmbed": "App language (embed)",
+    "recipePlaylistHint": "Quality limits and subtitle selection support individual videos, including batches of video links.",
+    "recipePlaylistUnsupported": "Use individual video links, or a template without a quality limit or subtitle selection.",
+    "recipeArgsHint": "Custom arguments can override download options. Templates use your normal analysis settings.",
+    "audioQuality": "Conversion bitrate"
   }
 }

@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { useSettingStore } from "@/stores/setting";
-import type { DownloadPreferences } from "@/utils/download-preferences";
+import { quickAnalysisArgs, type DownloadPreferences } from "@/utils/download-preferences";
 import {
   getCodecKey,
   selectPreferredAudioFormat,
@@ -71,15 +71,66 @@ export const createPendingItem = (
   settingStore: DownloadPreferences = useSettingStore(),
 ): PendingItem => {
   const standardVideoQuality =
-    !quick && !data.isPlaylist && settingStore.standardMaxHeight > 0
+    !data.isPlaylist &&
+    (quick
+      ? Boolean(settingStore.recipe && settingStore.quickMaxHeight > 0)
+      : settingStore.standardMaxHeight > 0)
       ? {
-          maxHeight: settingStore.standardMaxHeight,
+          maxHeight: quick ? settingStore.quickMaxHeight : settingStore.standardMaxHeight,
           preferredCodec: settingStore.preferredVideoCodec,
           manualSelection: false,
         }
       : undefined;
+  const recipe = quick ? settingStore.recipe : undefined;
+  const recipeAudio = recipe && settingStore.quickDownloadMode === "audio";
+  const videoFormats =
+    recipe && standardVideoQuality && !recipeAudio
+      ? [
+          ...data.videoFormats,
+          ...(data.videoInfo.formats ?? []).filter(
+            (format) =>
+              format.vcodec &&
+              format.vcodec !== "none" &&
+              format.acodec &&
+              format.acodec !== "none" &&
+              !data.videoFormats.some((existing) => existing.format_id === format.format_id),
+          ),
+        ]
+      : data.videoFormats;
+  const selectedVideoFormat =
+    recipe && data.isPlaylist
+      ? ""
+      : standardVideoQuality
+        ? selectVideoFormatWithinQuality(
+            videoFormats,
+            standardVideoQuality.maxHeight,
+            standardVideoQuality.preferredCodec,
+            recipe ? settingStore.quickPreferredFps : undefined,
+          )
+        : selectVideoFormat(
+            videoFormats,
+            settingStore.preferredVideoCodec,
+            quick ? settingStore.quickMaxHeight : undefined,
+            quick ? settingStore.quickPreferredFps : undefined,
+          );
+  const selectedCombined =
+    recipe &&
+    !recipeAudio &&
+    videoFormats.some(
+      (format) =>
+        format.format_id === selectedVideoFormat && format.acodec && format.acodec !== "none",
+    );
+  const selectedSubtitles =
+    !data.isPlaylist &&
+    (quick
+      ? recipe && recipe.subtitleMode !== "none" && !recipeAudio
+      : settingStore.autoSelectSubtitles &&
+        settingStore.defaultDownloadMode !== "audio" &&
+        !settingStore.defaultExtractAudio)
+      ? selectSubtitleInAppLanguage(data.videoInfo, settingStore.locale)
+      : [];
   const defaultCustomArgs = quick
-    ? settingStore.quickCustomArgs || settingStore.defaultCustomArgs
+    ? quickAnalysisArgs(settingStore)
     : settingStore.defaultCustomArgs;
   const analysisCustomArgs = data.analysisCustomArgs ?? defaultCustomArgs;
   return {
@@ -91,26 +142,20 @@ export const createPendingItem = (
       : [],
     downloadMode: quick ? settingStore.quickDownloadMode : settingStore.defaultDownloadMode,
     standardVideoQuality,
-    selectedVideoFormat: standardVideoQuality
-      ? selectVideoFormatWithinQuality(
-          data.videoFormats,
-          standardVideoQuality.maxHeight,
-          standardVideoQuality.preferredCodec,
-        )
-      : selectVideoFormat(
-          data.videoFormats,
-          settingStore.preferredVideoCodec,
-          quick ? settingStore.quickMaxHeight : undefined,
-          quick ? settingStore.quickPreferredFps : undefined,
-        ),
+    maxVideoResolution: quick && settingStore.recipe ? standardVideoQuality?.maxHeight : undefined,
+    videoFormats,
+    selectedVideoFormat,
     // Raw audio IDs are per-entry. A playlist defaults to yt-dlp's own choice for each item.
-    selectedAudioFormat: data.isPlaylist
-      ? ""
-      : selectPreferredAudioFormat(data.audioFormats, settingStore.preferredAudioCodec),
+    selectedAudioFormat:
+      data.isPlaylist || selectedCombined
+        ? ""
+        : selectPreferredAudioFormat(data.audioFormats, settingStore.preferredAudioCodec),
     startTime: null,
     endTime: null,
     forceKeyframesAtCuts: false,
-    embedSubs: quick ? false : settingStore.defaultEmbedSubs,
+    embedSubs: quick
+      ? recipe?.subtitleMode === "embed" && selectedSubtitles.length > 0
+      : settingStore.defaultEmbedSubs,
     embedThumbnail: quick ? settingStore.quickEmbedThumbnail : settingStore.defaultEmbedThumbnail,
     writeThumbnail: quick ? settingStore.quickWriteThumbnail : settingStore.defaultWriteThumbnail,
     writeDescription: quick
@@ -121,25 +166,43 @@ export const createPendingItem = (
     sponsorblockRemove: quick
       ? settingStore.quickSponsorblockRemove
       : settingStore.defaultSponsorblockRemove,
-    extractAudio: quick ? false : settingStore.defaultExtractAudio,
-    audioConvertFormat: quick ? "" : settingStore.defaultAudioConvertFormat,
-    noMerge: quick ? settingStore.quickNoMerge : settingStore.defaultNoMerge,
-    recodeFormat: quick ? settingStore.quickRecodeFormat : settingStore.defaultRecodeFormat,
-    remuxFormat: quick ? settingStore.quickRemuxFormat : settingStore.defaultRemuxFormat,
+    extractAudio: quick
+      ? Boolean(
+          settingStore.recipe?.audioConvertFormat && settingStore.quickDownloadMode === "audio",
+        )
+      : settingStore.defaultExtractAudio,
+    audioConvertFormat: quick
+      ? settingStore.quickDownloadMode === "audio"
+        ? (settingStore.recipe?.audioConvertFormat ?? "")
+        : ""
+      : settingStore.defaultAudioConvertFormat,
+    audioQuality:
+      recipeAudio &&
+      ["opus", "mp3", "m4a", "aac", "vorbis"].includes(recipe?.audioConvertFormat ?? "")
+        ? recipe?.audioQuality
+        : undefined,
+    noMerge: quick
+      ? recipeAudio
+        ? false
+        : settingStore.quickNoMerge
+      : settingStore.defaultNoMerge,
+    recodeFormat: quick
+      ? recipeAudio
+        ? ""
+        : settingStore.quickRecodeFormat
+      : settingStore.defaultRecodeFormat,
+    remuxFormat: quick
+      ? recipeAudio
+        ? ""
+        : settingStore.quickRemuxFormat
+      : settingStore.defaultRemuxFormat,
     limitRate: quick ? settingStore.quickLimitRate : settingStore.defaultLimitRate,
     ffmpegArgs: quick ? settingStore.quickFfmpegArgs : settingStore.defaultFfmpegArgs,
-    customArgs: analysisCustomArgs,
+    customArgs: quick && settingStore.recipe ? settingStore.quickCustomArgs : analysisCustomArgs,
     analysisCustomArgs,
     titleRegex: settingStore.titleRegex,
     titleReplacement: settingStore.titleReplacement,
-    selectedSubtitles:
-      settingStore.autoSelectSubtitles &&
-      !quick &&
-      !data.isPlaylist &&
-      settingStore.defaultDownloadMode !== "audio" &&
-      !settingStore.defaultExtractAudio
-        ? selectSubtitleInAppLanguage(data.videoInfo, settingStore.locale)
-        : [],
+    selectedSubtitles,
     liveFromStart: data.videoInfo.is_live === true || data.videoInfo.live_status === "is_live",
   };
 };

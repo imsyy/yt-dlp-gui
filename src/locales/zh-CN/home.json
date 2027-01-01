@@ -37,6 +37,19 @@
       "下载前请确保已设置下载目录",
       "YouTube 视频建议安装 Deno 运行时以获取完整格式列表",
       "可使用键盘 上 / 下 键来选择历史解析记录"
-    ]
+    ],
+    "quickPresets": "下载预设",
+    "renamePreset": "重命名",
+    "movePresetUp": "上移",
+    "movePresetDown": "下移",
+    "removePresetConfirm": "删除此预设？",
+    "preferredVideoCodec": "视频编码",
+    "preferredAudioCodec": "音频编码",
+    "recipeSubtitleSidecar": "界面语言（独立文件）",
+    "recipeSubtitleEmbed": "界面语言（嵌入）",
+    "recipePlaylistHint": "画质上限和字幕选择仅适用于单个视频，也支持批量视频链接。",
+    "recipePlaylistUnsupported": "请使用单个视频链接，或选择不限画质、不选字幕的预设。",
+    "recipeArgsHint": "自定义参数可能覆盖下载选项。解析仍使用常规配置。",
+    "audioQuality": "转换码率"
   }
 }
