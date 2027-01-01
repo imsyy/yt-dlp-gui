@@ -67,8 +67,17 @@ with sync_playwright() as pw:
         for task in downloads:
             assert task['videoFormat']=="480" and task['maxVideoResolution']==480,task
             assert task['downloadDir']=="/recipe-folder" and task['outputTemplate']=="%(id)s.%(ext)s",task
+        page.evaluate("window.goHome()")
+        page.locator("textarea").fill("https://example.invalid/too-high")
+        page.locator(".input-panel").filter(has=page.locator("textarea")).get_by_role("button",name="Download",exact=True).click()
+        page.wait_for_function("window.getCalls().some(x=>x.cmd==='db_upsert_task' && x.args.task.url.endsWith('/too-high') && x.args.task.status==='error')",timeout=30000)
+        assert page.evaluate("window.getCalls().filter(x=>x.cmd==='start_download').length")==2
+        assert page.evaluate("window.retryFirst()")
+        page.wait_for_function("window.getCalls().filter(x=>x.cmd==='start_download').length===3",timeout=30000)
+        retry=page.evaluate("window.getCalls().filter(x=>x.cmd==='start_download').at(-1).args.params")
+        assert retry['videoFormat']=="480" and retry['maxVideoResolution']==480 and retry['downloadDir']=="/recipe-folder", retry
         assert not errors,errors
-        print(json.dumps({"templates":"create/copy/rename/reorder/delete/quick select/reload","batch":len(downloads),"sourceResolution":480,"unchangedDefaults":True,"layoutHeight":base_height}))
+        print(json.dumps({"noMatchBlocked":True,"retrySnapshot":True,"templates":"create/copy/rename/reorder/delete/quick select/reload","batch":len(downloads),"sourceResolution":480,"unchangedDefaults":True,"layoutHeight":base_height}))
     except Exception:
         page.screenshot(path=".test/failure.png")
         print("Errors:",errors)
