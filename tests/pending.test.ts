@@ -732,3 +732,48 @@ test("named video-only recipes exclude combined streams regardless of the cap", 
   ).toBe("combined");
   expect(normalizeTaskParams({ strictVideoOnly: true }).strictVideoOnly).toBe(true);
 });
+
+test("named templates rank video quality consistently with or without a limit", () => {
+  const settings = useSettingStore();
+  const base = codecData();
+  const high = {
+    ...base.videoFormats[0],
+    format_id: "high",
+    height: 1080,
+    width: 1920,
+    vcodec: "av1",
+  };
+  const low = {
+    ...base.videoFormats[0],
+    format_id: "low",
+    height: 480,
+    width: 854,
+    vcodec: "h264",
+    acodec: "aac",
+    tbr: 300,
+  };
+  const better = { ...low, format_id: "better", tbr: 900 };
+  const unknown = { ...high, format_id: "unknown", height: null };
+  const options = {
+    ...createQuickPresetOptions(settings),
+    preferredVideoCodec: "h264",
+    quickDownloadMode: "default" as const,
+  };
+  const select = (max: number, formats: VideoFormat[]) =>
+    createPendingItem(
+      { ...base, videoFormats: [], videoInfo: { ...base.videoInfo, formats } },
+      true,
+      captureDownloadPreferences(settings, { ...options, quickMaxHeight: max }),
+    ).selectedVideoFormat;
+  const highCombined = { ...high, acodec: "aac" };
+  const unknownCombined = { ...unknown, acodec: "aac" };
+  for (const max of [0, 1080]) {
+    expect(select(max, [low, unknownCombined, highCombined])).toBe("high");
+  }
+  for (const max of [0, 480]) {
+    expect(select(max, [better, low])).toBe("better");
+    expect(select(max, [low, better])).toBe("better");
+  }
+  expect(select(480, [highCombined, unknownCombined])).toBe("");
+  expect(select(0, [unknownCombined])).toBe("unknown");
+});
