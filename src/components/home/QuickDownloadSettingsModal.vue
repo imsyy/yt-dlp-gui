@@ -337,14 +337,7 @@ const limitRateOptions = computed(() => [
             size="small"
           />
         </n-flex>
-        <n-text
-          v-if="
-            options.quickDownloadMode !== 'audio' &&
-            (options.quickMaxHeight > 0 || selected.options.subtitleMode !== 'none')
-          "
-          depth="3"
-          style="font-size: 12px"
-        >
+        <n-text depth="3" style="font-size: 12px">
           {{ $t("home.recipePlaylistHint") }}
         </n-text>
       </template>

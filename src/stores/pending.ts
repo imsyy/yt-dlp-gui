@@ -4,6 +4,7 @@ import { quickAnalysisArgs, type DownloadPreferences } from "@/utils/download-pr
 import {
   getCodecKey,
   selectPreferredAudioFormat,
+  selectTemplateVideoFormat,
   selectVideoFormatWithinQuality,
 } from "@/utils/formats";
 import { remapPlaylistSelection } from "@/utils/playlist";
@@ -86,7 +87,7 @@ export const createPendingItem = (
   const recipeVideoOnly = Boolean(recipe && settingStore.quickDownloadMode === "video");
   const videoFormats = recipeVideoOnly
     ? data.videoFormats.filter((format) => format.acodec === "none")
-    : recipe && standardVideoQuality && !recipeAudio
+    : recipe && !recipeAudio && !data.isPlaylist
       ? [
           ...data.videoFormats,
           ...(data.videoInfo.formats ?? []).filter(
@@ -102,19 +103,26 @@ export const createPendingItem = (
   const selectedVideoFormat =
     recipe && data.isPlaylist
       ? ""
-      : standardVideoQuality
-        ? selectVideoFormatWithinQuality(
+      : recipe && !recipeAudio
+        ? selectTemplateVideoFormat(
             videoFormats,
-            standardVideoQuality.maxHeight,
-            standardVideoQuality.preferredCodec,
-            recipe ? settingStore.quickPreferredFps : undefined,
-          )
-        : selectVideoFormat(
-            videoFormats,
+            settingStore.quickMaxHeight,
             settingStore.preferredVideoCodec,
-            quick ? settingStore.quickMaxHeight : undefined,
-            quick ? settingStore.quickPreferredFps : undefined,
-          );
+            settingStore.quickPreferredFps,
+          )
+        : standardVideoQuality
+          ? selectVideoFormatWithinQuality(
+              videoFormats,
+              standardVideoQuality.maxHeight,
+              standardVideoQuality.preferredCodec,
+              recipe ? settingStore.quickPreferredFps : undefined,
+            )
+          : selectVideoFormat(
+              videoFormats,
+              settingStore.preferredVideoCodec,
+              quick ? settingStore.quickMaxHeight : undefined,
+              quick ? settingStore.quickPreferredFps : undefined,
+            );
   const selectedCombined =
     recipe &&
     !recipeAudio &&
