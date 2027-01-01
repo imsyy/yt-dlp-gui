@@ -684,3 +684,51 @@ test("an audio template converts directly from its chosen audio format and ignor
   });
   expect(item.selectedAudioFormat).toBeTruthy();
 });
+
+test("named video-only recipes exclude combined streams regardless of the cap", () => {
+  const settings = useSettingStore();
+  const base = codecData();
+  const silent = {
+    ...base.videoFormats[0],
+    format_id: "silent",
+    height: 360,
+    width: 640,
+    acodec: "none",
+  };
+  const combined = {
+    ...base.videoFormats[0],
+    format_id: "combined",
+    height: 480,
+    width: 854,
+    acodec: "aac",
+  };
+  const mixed = {
+    ...base,
+    videoFormats: [silent],
+    videoInfo: { ...base.videoInfo, formats: [silent, combined] },
+  };
+  const options = {
+    ...createQuickPresetOptions(settings),
+    quickDownloadMode: "video" as const,
+    quickMaxHeight: 480,
+  };
+  for (const max of [480, 0]) {
+    const prefs = captureDownloadPreferences(settings, { ...options, quickMaxHeight: max });
+    expect(createPendingItem(mixed, true, prefs)).toMatchObject({
+      selectedVideoFormat: "silent",
+      selectedAudioFormat: "",
+      strictVideoOnly: true,
+    });
+    expect(
+      createPendingItem({ ...mixed, videoFormats: [combined] }, true, prefs).selectedVideoFormat,
+    ).toBe("");
+  }
+  expect(
+    createPendingItem(
+      mixed,
+      true,
+      captureDownloadPreferences(settings, { ...options, quickDownloadMode: "default" }),
+    ).selectedVideoFormat,
+  ).toBe("combined");
+  expect(normalizeTaskParams({ strictVideoOnly: true }).strictVideoOnly).toBe(true);
+});

@@ -51,6 +51,7 @@
     "recipePlaylistUnsupported": "Use individual video links, or a template without a quality limit or subtitle selection.",
     "recipeArgsHint": "Custom arguments can override download options. Templates use your normal analysis settings.",
     "audioQuality": "Conversion bitrate",
-    "noSubtitles": "None"
+    "noSubtitles": "None",
+    "recipeVideoOnlyNoMatch": "No video-only format matches this template."
   }
 }

@@ -154,6 +154,19 @@ export const useDownloadLauncher = () => {
       if (preparingTaskId) await markPreparationError(preparingTaskId);
       return "failed";
     }
+    if (
+      item.strictVideoOnly &&
+      item.downloadMode === "video" &&
+      !item.isPlaylist &&
+      !item.videoFormats.some(
+        (format) => format.format_id === item.selectedVideoFormat && format.acodec === "none",
+      )
+    ) {
+      const reason = t("home.recipeVideoOnlyNoMatch");
+      window.$message.warning(reason);
+      if (preparingTaskId) await markPreparationError(preparingTaskId, reason);
+      return "failed";
+    }
     if (hasMissingStandardVideoSelection(item)) {
       const reason = t("detail.standardQualityNoMatch", {
         height: item.standardVideoQuality?.maxHeight,
@@ -235,6 +248,7 @@ export const useDownloadLauncher = () => {
       downloadMode: item.downloadMode,
       videoFormat: item.selectedVideoFormat || null,
       videoHasAudio,
+      strictVideoOnly: item.strictVideoOnly,
       maxVideoResolution:
         item.selectedVideoFormat &&
         item.downloadMode !== "audio" &&
