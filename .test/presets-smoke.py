@@ -61,7 +61,7 @@ with sync_playwright() as pw:
         assert presets()[0]["options"]["downloadDir"]=="/recipe-folder"
         page.get_by_role("button",name="Batch",exact=True).click()
         page.locator("textarea").fill("https://example.invalid/video1\nhttps://example.invalid/video2")
-        page.get_by_role("button",name="Download",exact=True).click()
+        page.locator(".input-panel").filter(has=page.locator("textarea")).get_by_role("button",name="Download",exact=True).click()
         page.wait_for_function("window.getCalls().filter(x=>x.cmd==='start_download').length===2",timeout=30000)
         downloads=page.evaluate("window.getCalls().filter(x=>x.cmd==='start_download').map(x=>x.args.params)")
         for task in downloads:

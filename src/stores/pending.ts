@@ -83,8 +83,10 @@ export const createPendingItem = (
       : undefined;
   const recipe = quick ? settingStore.recipe : undefined;
   const recipeAudio = recipe && settingStore.quickDownloadMode === "audio";
-  const videoFormats =
-    recipe && standardVideoQuality && !recipeAudio
+  const recipeVideoOnly = Boolean(recipe && settingStore.quickDownloadMode === "video");
+  const videoFormats = recipeVideoOnly
+    ? data.videoFormats.filter((format) => format.acodec === "none")
+    : recipe && standardVideoQuality && !recipeAudio
       ? [
           ...data.videoFormats,
           ...(data.videoInfo.formats ?? []).filter(
@@ -143,11 +145,12 @@ export const createPendingItem = (
     downloadMode: quick ? settingStore.quickDownloadMode : settingStore.defaultDownloadMode,
     standardVideoQuality,
     maxVideoResolution: quick && settingStore.recipe ? standardVideoQuality?.maxHeight : undefined,
+    strictVideoOnly: recipeVideoOnly || undefined,
     videoFormats,
     selectedVideoFormat,
     // Raw audio IDs are per-entry. A playlist defaults to yt-dlp's own choice for each item.
     selectedAudioFormat:
-      data.isPlaylist || selectedCombined
+      data.isPlaylist || selectedCombined || recipeVideoOnly
         ? ""
         : selectPreferredAudioFormat(data.audioFormats, settingStore.preferredAudioCodec),
     startTime: null,

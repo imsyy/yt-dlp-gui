@@ -18,6 +18,7 @@ export const normalizeTaskParams = (params?: Partial<DownloadTaskParams>): Downl
   videoFormat: params?.videoFormat ?? null,
   videoHasAudio: Boolean(params?.videoHasAudio),
   maxVideoResolution: params?.maxVideoResolution,
+  strictVideoOnly: params?.strictVideoOnly,
   audioFormat: params?.audioFormat ?? null,
   cookieFile: params?.cookieFile ?? null,
   cookieBrowser: params?.cookieBrowser ?? null,

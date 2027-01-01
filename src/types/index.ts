@@ -202,6 +202,7 @@ export interface DownloadTaskParams {
   videoHasAudio?: boolean;
   /** Named recipe: maximum source resolution, persisted with the task. */
   maxVideoResolution?: number;
+  strictVideoOnly?: boolean;
   audioFormat: string | null;
   cookieFile: string | null;
   cookieBrowser: string | null;
@@ -291,6 +292,7 @@ export interface PendingItem extends FetchedVideoData {
     manualSelection: boolean;
   };
   maxVideoResolution?: number;
+  strictVideoOnly?: boolean;
   downloadMode: "default" | "video" | "audio";
   selectedVideoFormat: string;
   selectedAudioFormat: string;

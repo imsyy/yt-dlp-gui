@@ -149,7 +149,7 @@ fn build_format_args(params: &DownloadParams) -> Vec<String> {
             );
             let audio = params.audio_format.as_deref().filter(|id| !id.is_empty());
             let selector = match (params.download_mode.as_str(), audio) {
-                ("video", _) => video,
+                ("video", _) => format!("{video}[vcodec!=none][acodec=none]"),
                 (_, Some(audio)) if params.no_merge => {
                     format!("{video},{}", audio.replace('+', ","))
                 }
@@ -166,6 +166,18 @@ fn build_format_args(params: &DownloadParams) -> Vec<String> {
             }
             return args;
         }
+    }
+    if params.strict_video_only
+        && params.download_mode == "video"
+        && !explicitly_extracts_audio(params)
+    {
+        let selector = params
+            .video_format
+            .as_deref()
+            .filter(|id| !id.is_empty())
+            .map(|id| format!("{id}[vcodec!=none][acodec=none]"))
+            .unwrap_or_else(|| "bestvideo".to_string());
+        return vec!["-f".into(), selector];
     }
     // The first item's videoHasAudio flag cannot describe the same ID in later entries.
     if params.download_mode == "default"
@@ -827,6 +839,7 @@ mod ffmpeg_requirement_tests {
             download_mode: "default".to_string(),
             video_format: Some("137".to_string()),
             max_video_resolution: None,
+            strict_video_only: false,
             video_has_audio: false,
             audio_format: Some("140".to_string()),
             cookie_file: None,
@@ -876,7 +889,12 @@ mod ffmpeg_requirement_tests {
             ["-f", &format!("{video}[acodec!=none]/{video}+bestaudio")]
         );
         value.download_mode = "video".into();
-        assert_eq!(build_format_args(&value), ["-f", video]);
+        assert_eq!(build_format_args(&value), ["-f", &format!("{video}[vcodec!=none][acodec=none]")]);
+        value.max_video_resolution = None;
+        value.strict_video_only = true;
+        assert_eq!(build_format_args(&value), ["-f", "137[vcodec!=none][acodec=none]"]);
+        value.video_format = None;
+        assert_eq!(build_format_args(&value), ["-f", "bestvideo"]);
     }
 
     #[test]

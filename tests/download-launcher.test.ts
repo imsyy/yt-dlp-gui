@@ -370,3 +370,30 @@ test("a failed capped Quick selection leaves a useful persisted error instead of
     vi.unstubAllGlobals();
   }
 });
+
+test("named video-only recipes reject combined-only selections without enqueuing", async () => {
+  const warning = vi.fn();
+  vi.stubGlobal("window", { $message: { warning } });
+  try {
+    const item = createItem({
+      downloadMode: "video",
+      strictVideoOnly: true,
+      selectedVideoFormat: "combined",
+      videoFormats: [
+        {
+          format_id: "combined",
+          vcodec: "h264",
+          acodec: "aac",
+        } as PendingItem["videoFormats"][number],
+      ],
+    });
+    tasks.push({ id: "prepare_video", status: "preparing" });
+    expect(await useDownloadLauncher().launchDownload(item, "prepare_video")).toBe("failed");
+    expect(updateTask).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "error", error: "home.recipeVideoOnlyNoMatch" }),
+    );
+    expect(addTask).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

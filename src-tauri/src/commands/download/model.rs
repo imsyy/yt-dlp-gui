@@ -106,6 +106,7 @@ pub struct DownloadParams {
     pub download_mode: String,
     pub video_format: Option<String>,
     pub max_video_resolution: Option<u32>,
+    pub strict_video_only: bool,
     pub video_has_audio: bool,
     pub audio_format: Option<String>,
     pub cookie_file: Option<String>,
