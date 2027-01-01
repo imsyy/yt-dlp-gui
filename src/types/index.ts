@@ -142,6 +142,40 @@ export interface ProcessingPreset extends ProcessingArgs {
   name: string;
 }
 
+/** Named quick download options. Authentication and network settings remain global. */
+export interface QuickPresetOptions {
+  downloadDir: string;
+  outputTemplate: string;
+  filenamePrefix: string;
+  filenameSuffix: string;
+  preferredVideoCodec: string;
+  preferredAudioCodec: string;
+  quickDownloadMode: "default" | "video" | "audio";
+  quickMaxHeight: number;
+  quickPreferredFps: number;
+  quickEmbedThumbnail: boolean;
+  quickWriteThumbnail: boolean;
+  quickWriteDescription: boolean;
+  quickEmbedMetadata: boolean;
+  quickEmbedChapters: boolean;
+  quickSponsorblockRemove: boolean;
+  quickNoMerge: boolean;
+  quickRecodeFormat: string;
+  quickRemuxFormat: string;
+  quickLimitRate: string;
+  quickFfmpegArgs: string;
+  quickCustomArgs: string;
+  audioConvertFormat: string;
+  audioQuality: string;
+  subtitleMode: "none" | "app" | "embed";
+}
+
+export interface QuickPreset {
+  id: string;
+  name: string;
+  options: QuickPresetOptions;
+}
+
 export interface ExtraOptions {
   embedSubs: boolean;
   embedThumbnail: boolean;
@@ -166,6 +200,9 @@ export interface DownloadTaskParams {
   downloadMode: string;
   videoFormat: string | null;
   videoHasAudio?: boolean;
+  /** Named recipe: maximum source resolution, persisted with the task. */
+  maxVideoResolution?: number;
+  strictVideoOnly?: boolean;
   audioFormat: string | null;
   cookieFile: string | null;
   cookieBrowser: string | null;
@@ -182,6 +219,7 @@ export interface DownloadTaskParams {
   sponsorblockRemove: boolean;
   extractAudio: boolean;
   audioConvertFormat: string | null;
+  audioQuality?: string | null;
   noMerge: boolean;
   recodeFormat: string | null;
   remuxFormat: string | null;
@@ -253,6 +291,8 @@ export interface PendingItem extends FetchedVideoData {
     preferredCodec: string;
     manualSelection: boolean;
   };
+  maxVideoResolution?: number;
+  strictVideoOnly?: boolean;
   downloadMode: "default" | "video" | "audio";
   selectedVideoFormat: string;
   selectedAudioFormat: string;
@@ -268,6 +308,7 @@ export interface PendingItem extends FetchedVideoData {
   sponsorblockRemove: boolean;
   extractAudio: boolean;
   audioConvertFormat: string;
+  audioQuality?: string;
   noMerge: boolean;
   recodeFormat: string;
   remuxFormat: string;

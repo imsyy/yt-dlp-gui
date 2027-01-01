@@ -5,6 +5,7 @@ import { useDownloadStore } from "@/stores/download";
 import { normalizeTaskParams } from "@/utils/taskParams";
 import { isValidTimeRange } from "@/utils/validate";
 import { TEMPLATE_ERROR_KEYS, validateOutputTemplate } from "@/utils/output-template";
+import { VIDEO_QUALITY_OPTIONS } from "@/utils/formats";
 import { formatError } from "@/utils/format";
 import type { DownloadTask } from "@/types";
 
@@ -34,6 +35,9 @@ const modeOptions = computed(() => [
 ]);
 const conversionFields = computed(() => [
   { key: "audioConvertFormat" as const, label: t("detail.audioFormat") },
+  ...(props.task.params.audioQuality
+    ? [{ key: "audioQuality" as const, label: t("home.audioQuality") }]
+    : []),
   { key: "recodeFormat" as const, label: t("detail.recodeFormat") },
   { key: "remuxFormat" as const, label: t("detail.remuxFormat") },
   { key: "limitRate" as const, label: t("detail.speedLimit") },
@@ -138,6 +142,13 @@ const handleSubmit = async () => {
                 :value="draft.videoFormat"
                 :placeholder="$t('common.default')"
                 @update:value="updateVideoFormat"
+              />
+            </n-form-item>
+            <n-form-item v-if="props.task.params.maxVideoResolution" :label="$t('home.maxQuality')">
+              <n-select
+                :value="draft.maxVideoResolution ?? 0"
+                :options="[{ label: $t('settings.unlimited'), value: 0 }, ...VIDEO_QUALITY_OPTIONS]"
+                @update:value="draft.maxVideoResolution = $event || undefined"
               />
             </n-form-item>
             <n-form-item :label="$t('downloads.audioFormatIds')">

@@ -139,6 +139,7 @@
     "err_run_ffmpeg": "运行 FFmpeg 失败",
     "err_run_ffprobe": "运行 FFprobe 失败",
     "err_ffprobe_failed": "解析视频元数据失败",
-    "err_ffmpeg_failed": "FFmpeg 处理失败"
+    "err_ffmpeg_failed": "FFmpeg 处理失败",
+    "err_recipe_video_selection": "此预设需要符合要求的单个视频格式。"
   }
 }

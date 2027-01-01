@@ -105,6 +105,8 @@ pub struct DownloadParams {
     pub download_dir: String,
     pub download_mode: String,
     pub video_format: Option<String>,
+    pub max_video_resolution: Option<u32>,
+    pub strict_video_only: bool,
     pub video_has_audio: bool,
     pub audio_format: Option<String>,
     pub cookie_file: Option<String>,
@@ -133,6 +135,7 @@ pub struct DownloadParams {
     pub extract_audio: bool,
     /// 音频转换格式（--audio-format）
     pub audio_convert_format: Option<String>,
+    pub audio_quality: Option<String>,
     pub no_merge: bool,
     pub recode_format: Option<String>,
     /// 重新混流 / 合并封装格式（--remux-video / --merge-output-format）

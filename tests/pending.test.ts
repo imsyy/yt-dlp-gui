@@ -11,6 +11,11 @@ import { createPendingItem, usePendingStore } from "@/stores/pending";
 import { getPlaylistDownloadOptions } from "@/utils/playlist";
 import { normalizeTaskParams } from "@/utils/taskParams";
 import { normalizeVideoFormat } from "@/utils/normalizer";
+import {
+  captureDownloadPreferences,
+  createQuickPresetOptions,
+  quickAnalysisArgs,
+} from "@/utils/download-preferences";
 import type { FetchedVideoData, VideoFormat } from "@/types";
 
 vi.mock("@/locales", () => ({ resolveLocale: () => "en-US", setI18nLocale: vi.fn() }));
@@ -616,4 +621,114 @@ test("standard quality uses the short edge for portrait videos without changing 
     createPendingItem({ ...source, videoFormats: [heightOnly, unknownHeight] }).selectedVideoFormat,
   ).toBe("height-only");
   expect(normalizeVideoFormat(portrait1080).resolutionLabel).toBe("1080×1920");
+});
+
+test("named recipes snapshot their options without changing defaults or using download-only flags for analysis", () => {
+  const settings = useSettingStore();
+  settings.defaultCustomArgs = "--sleep-requests 2";
+  settings.quickCustomArgs = "--sleep-requests 4";
+  settings.downloadDir = "/global";
+  const options = {
+    ...createQuickPresetOptions(settings),
+    downloadDir: "/recipe",
+    quickCustomArgs: "",
+    quickMaxHeight: 480,
+    preferredVideoCodec: "h264",
+  };
+  const snapshot = captureDownloadPreferences(settings, options);
+  options.downloadDir = "/changed";
+  options.quickMaxHeight = 2160;
+  const base = codecData();
+  const item = createPendingItem(
+    {
+      ...base,
+      videoFormats: [
+        { ...base.videoFormats[0], format_id: "portrait", height: 854, width: 480, vcodec: "av1" },
+        { ...base.videoFormats[0], format_id: "smaller", height: 480, width: 360, vcodec: "h264" },
+      ],
+    },
+    true,
+    snapshot,
+  );
+  expect(item.selectedVideoFormat).toBe("portrait");
+  expect(item.maxVideoResolution).toBe(480);
+  expect(item.customArgs).toBe("");
+  expect(quickAnalysisArgs(snapshot)).toBe("--sleep-requests 2");
+  expect(snapshot.downloadDir).toBe("/recipe");
+  expect(settings.downloadDir).toBe("/global");
+  expect(normalizeTaskParams({ maxVideoResolution: 480 }).maxVideoResolution).toBe(480);
+});
+
+test("an audio template converts directly from its chosen audio format and ignores hidden video options", () => {
+  const settings = useSettingStore();
+  const options = {
+    ...createQuickPresetOptions(settings),
+    quickDownloadMode: "audio" as const,
+    audioConvertFormat: "opus",
+    audioQuality: "128K",
+    quickRecodeFormat: "mp4",
+    quickRemuxFormat: "mkv",
+    quickNoMerge: true,
+    subtitleMode: "embed" as const,
+  };
+  const item = createPendingItem(codecData(), true, captureDownloadPreferences(settings, options));
+  expect(item).toMatchObject({
+    downloadMode: "audio",
+    extractAudio: true,
+    audioConvertFormat: "opus",
+    audioQuality: "128K",
+    recodeFormat: "",
+    remuxFormat: "",
+    noMerge: false,
+    embedSubs: false,
+  });
+  expect(item.selectedAudioFormat).toBeTruthy();
+});
+
+test("named video-only recipes exclude combined streams regardless of the cap", () => {
+  const settings = useSettingStore();
+  const base = codecData();
+  const silent = {
+    ...base.videoFormats[0],
+    format_id: "silent",
+    height: 360,
+    width: 640,
+    acodec: "none",
+  };
+  const combined = {
+    ...base.videoFormats[0],
+    format_id: "combined",
+    height: 480,
+    width: 854,
+    acodec: "aac",
+  };
+  const mixed = {
+    ...base,
+    videoFormats: [silent],
+    videoInfo: { ...base.videoInfo, formats: [silent, combined] },
+  };
+  const options = {
+    ...createQuickPresetOptions(settings),
+    quickDownloadMode: "video" as const,
+    quickMaxHeight: 480,
+  };
+  for (const max of [480, 0]) {
+    const prefs = captureDownloadPreferences(settings, { ...options, quickMaxHeight: max });
+    expect(createPendingItem(mixed, true, prefs)).toMatchObject({
+      selectedVideoFormat: "silent",
+      selectedAudioFormat: "",
+      strictVideoOnly: true,
+    });
+    expect(
+      createPendingItem({ ...mixed, videoFormats: [combined] }, true, prefs).selectedVideoFormat,
+    ).toBe("");
+  }
+  expect(
+    createPendingItem(
+      mixed,
+      true,
+      captureDownloadPreferences(settings, { ...options, quickDownloadMode: "default" }),
+    ).selectedVideoFormat,
+  ).toBe("combined");
+  expect(normalizeTaskParams({ strictVideoOnly: true }).strictVideoOnly).toBe(true);
 });

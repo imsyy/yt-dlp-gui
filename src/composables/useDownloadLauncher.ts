@@ -131,11 +131,14 @@ export const useDownloadLauncher = () => {
     return taskId;
   };
 
-  const markPreparationError = async (taskId: string): Promise<void> => {
+  const markPreparationError = async (
+    taskId: string,
+    reason = t("home.quickPrepareFailed"),
+  ): Promise<void> => {
     const task = downloadStore.tasks.find((item) => item.id === taskId);
     if (!task || task.status !== "preparing") return;
     task.status = "error";
-    task.error = t("home.quickPrepareFailed");
+    task.error = reason;
     // preparing 行已在创建时落库，失败态必须同步回去，否则重启前 DB 里一直是 preparing
     await downloadStore.updateTask(task);
   };
@@ -147,11 +150,29 @@ export const useDownloadLauncher = () => {
   ): Promise<DownloadLaunchResult> => {
     const { ffmpegArgs, customArgs } = item;
     const playlistOptions = getPlaylistDownloadOptions(item.isPlaylist, item.selectedPlaylistItems);
-    if (!playlistOptions) return "failed";
+    if (!playlistOptions) {
+      if (preparingTaskId) await markPreparationError(preparingTaskId);
+      return "failed";
+    }
+    if (
+      item.strictVideoOnly &&
+      item.downloadMode === "video" &&
+      !item.isPlaylist &&
+      !item.videoFormats.some(
+        (format) => format.format_id === item.selectedVideoFormat && format.acodec === "none",
+      )
+    ) {
+      const reason = t("home.recipeVideoOnlyNoMatch");
+      window.$message.warning(reason);
+      if (preparingTaskId) await markPreparationError(preparingTaskId, reason);
+      return "failed";
+    }
     if (hasMissingStandardVideoSelection(item)) {
-      window.$message.warning(
-        t("detail.standardQualityNoMatch", { height: item.standardVideoQuality?.maxHeight }),
-      );
+      const reason = t("detail.standardQualityNoMatch", {
+        height: item.standardVideoQuality?.maxHeight,
+      });
+      window.$message.warning(reason);
+      if (preparingTaskId) await markPreparationError(preparingTaskId, reason);
       return "failed";
     }
     const startTime = item.startTime != null ? timeToSeconds(item.startTime) : null;
@@ -227,6 +248,14 @@ export const useDownloadLauncher = () => {
       downloadMode: item.downloadMode,
       videoFormat: item.selectedVideoFormat || null,
       videoHasAudio,
+      strictVideoOnly: item.strictVideoOnly,
+      maxVideoResolution:
+        item.selectedVideoFormat &&
+        item.downloadMode !== "audio" &&
+        !extractAudio &&
+        item.recodeFormat !== "m4a"
+          ? item.maxVideoResolution
+          : undefined,
       audioFormat: item.selectedAudioFormat || null,
       cookieFile,
       cookieBrowser,
@@ -243,6 +272,7 @@ export const useDownloadLauncher = () => {
       sponsorblockRemove: item.sponsorblockRemove,
       extractAudio,
       audioConvertFormat: item.audioConvertFormat || null,
+      audioQuality: item.audioQuality || null,
       noMerge: item.noMerge,
       recodeFormat: item.recodeFormat || null,
       remuxFormat: item.remuxFormat || null,

@@ -3,6 +3,7 @@ import { storeToRefs } from "pinia";
 import { BATCH_LIMIT, extractUrls, useArchiveBatchStore } from "@/stores/archiveBatch";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { isValidUrl } from "@/utils/validate";
+import { TEMPLATE_ERROR_KEYS, validateOutputTemplate } from "@/utils/output-template";
 import { useVideoStore } from "@/stores/video";
 import { createPendingItem, usePendingStore } from "@/stores/pending";
 import { useHistoryStore } from "@/stores/history";
@@ -11,7 +12,11 @@ import { useStatusStore } from "@/stores/status";
 import { useDownloadLauncher } from "@/composables/useDownloadLauncher";
 import { useI18n } from "vue-i18n";
 import type { FetchedVideoData, HomeMode } from "@/types";
-import { captureDownloadPreferences, type DownloadPreferences } from "@/utils/download-preferences";
+import {
+  captureDownloadPreferences,
+  quickAnalysisArgs,
+  type DownloadPreferences,
+} from "@/utils/download-preferences";
 
 const { t: translate, tm: translateMessage } = useI18n();
 const router = useRouter();
@@ -282,12 +287,25 @@ const handleParsedData = async (
     return true;
   }
 
+  if (
+    preferences?.recipe &&
+    videoData.isPlaylist &&
+    preferences.quickDownloadMode !== "audio" &&
+    (preferences.quickMaxHeight > 0 || preferences.recipe.subtitleMode !== "none")
+  ) {
+    const reason = translate("home.recipePlaylistUnsupported");
+    window.$message.warning(reason);
+    if (preparingTaskId) await markPreparationError(preparingTaskId, reason);
+    return false;
+  }
   const downloadResult = await launchDownload(
     createPendingItem(videoData, true, preferences),
     preparingTaskId,
     preferences,
   );
-  return downloadResult === "started" || downloadResult === "queued";
+  const submitted = downloadResult === "started" || downloadResult === "queued";
+  if (!submitted && preparingTaskId) await markPreparationError(preparingTaskId);
+  return submitted;
 };
 
 /**
@@ -296,10 +314,22 @@ const handleParsedData = async (
  * @returns boolean 配置是否就绪
  */
 const ensureQuickDownloadConfigured = (): boolean => {
-  if (settingStore.homeDownloadBehavior !== "quick" || settingStore.downloadDir) return true;
-  window.$message.warning(translate("detail.setDownloadDirFirst"));
-  showQuickSettings.value = true;
-  return false;
+  if (settingStore.homeDownloadBehavior !== "quick") return true;
+  const recipe = settingStore.activeQuickPreset?.options;
+  if (!(recipe?.downloadDir ?? settingStore.downloadDir)) {
+    window.$message.warning(translate("detail.setDownloadDirFirst"));
+    showQuickSettings.value = true;
+    return false;
+  }
+  const templateError = recipe && validateOutputTemplate(recipe.outputTemplate);
+  if (templateError) {
+    window.$message.warning(
+      translate(TEMPLATE_ERROR_KEYS[templateError.code], { char: templateError.char }),
+    );
+    showQuickSettings.value = true;
+    return false;
+  }
+  return true;
 };
 
 /**
@@ -317,7 +347,9 @@ const handleSearch = async (): Promise<void> => {
   }
   if (!ensureQuickDownloadConfigured()) return;
   const quick = settingStore.homeDownloadBehavior === "quick";
-  const preferences = quick ? captureDownloadPreferences(settingStore) : undefined;
+  const preferences = quick
+    ? captureDownloadPreferences(settingStore, settingStore.activeQuickPreset?.options)
+    : undefined;
   const fastPlaylistMode = !quick && settingStore.fastPlaylistAnalysis;
   statusStore.singleSubmitting = true;
   try {
@@ -325,9 +357,7 @@ const handleSearch = async (): Promise<void> => {
     if (preparingTaskId) await router.push({ name: "downloads" });
     const fetchedData = await videoStore.fetchVideoInfo(trimmedUrl, {
       fastPlaylist: fastPlaylistMode,
-      customArgs: preferences
-        ? preferences.quickCustomArgs || preferences.defaultCustomArgs
-        : settingStore.defaultCustomArgs,
+      customArgs: preferences ? quickAnalysisArgs(preferences) : settingStore.defaultCustomArgs,
       proxy: preferences ? preferences.proxy || null : undefined,
     });
     if (fetchedData) {
@@ -367,7 +397,9 @@ const handleBatchSearch = async (): Promise<void> => {
   if (!ensureQuickDownloadConfigured()) return;
 
   const quick = settingStore.homeDownloadBehavior === "quick";
-  const preferences = quick ? captureDownloadPreferences(settingStore) : undefined;
+  const preferences = quick
+    ? captureDownloadPreferences(settingStore, settingStore.activeQuickPreset?.options)
+    : undefined;
   const fastPlaylistMode = !quick && settingStore.fastPlaylistAnalysis;
   batchParsing.value = true;
   const submittedUrls = new Set<string>();
@@ -384,9 +416,7 @@ const handleBatchSearch = async (): Promise<void> => {
       const fetchedData = await videoStore.fetchVideoInfo(targetUrl, {
         silent: true,
         fastPlaylist: fastPlaylistMode,
-        customArgs: preferences
-          ? preferences.quickCustomArgs || preferences.defaultCustomArgs
-          : settingStore.defaultCustomArgs,
+        customArgs: preferences ? quickAnalysisArgs(preferences) : settingStore.defaultCustomArgs,
         proxy: preferences ? preferences.proxy || null : undefined,
       });
       if (fetchedData) {
