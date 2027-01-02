@@ -30,7 +30,7 @@ app.use(i18n);app.use(pinia);app.use(router);
 setI18nLocale("en-US");
 const settings=useSettingStore(pinia);
 const downloads=useDownloadStore(pinia);
-settings.locale="en-US";settings.preferredVideoCodec="h264";settings.themeMode="dark";settings.homeDownloadBehavior="quick";settings.showHomeTips=false;settings.downloadDir="/default-folder";
+settings.locale="en-US";settings.preferredVideoCodec="h264";settings.themeMode="dark";settings.homeDownloadBehavior="quick";settings.showHomeTips=false;settings.downloadDir="/default-folder";settings.maxConcurrentDownloads=10;
 Object.assign(window,{getSettings:()=>({id:settings.quickPresetId,presets:settings.quickPresets,defaultDir:settings.downloadDir,defaultMode:settings.quickDownloadMode,defaultTemplate:settings.outputTemplate}),getCalls:()=>calls, goHome:()=>router.push({name:"home"}), retryFirst:async()=>{
 const task=downloads.tasks.find(t=>t.url.endsWith("/video1"));
 if (!task || !settings.activeQuickPreset) throw new Error("missing task or preset");

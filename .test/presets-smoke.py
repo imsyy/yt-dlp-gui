@@ -105,6 +105,7 @@ with sync_playwright() as pw:
     except Exception:
         page.screenshot(path=".test/failure.png")
         print("Errors:",errors)
+        print("Synthetic tasks:", page.evaluate("window.getCalls().filter(x=>x.cmd==='start_download' || x.cmd==='db_upsert_task').map(x=>({cmd:x.cmd,url:x.args?.task?.url || x.args?.params?.url,status:x.args?.task?.status,video:x.args?.params?.videoFormat,error:x.args?.task?.error}))"))
         print("Page:",page.locator("body").inner_text()[:3000])
         raise
     finally:
