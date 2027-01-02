@@ -109,6 +109,7 @@ export const createPendingItem = (
             settingStore.quickMaxHeight,
             settingStore.preferredVideoCodec,
             settingStore.quickPreferredFps,
+            data.audioFormats.length > 0,
           )
         : standardVideoQuality
           ? selectVideoFormatWithinQuality(

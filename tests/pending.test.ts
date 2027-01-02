@@ -777,3 +777,58 @@ test("named templates rank video quality consistently with or without a limit", 
   expect(select(480, [highCombined, unknownCombined])).toBe("");
   expect(select(0, [unknownCombined])).toBe("unknown");
 });
+
+test("named templates compare video bitrate without treating muxed audio as video", () => {
+  const settings = useSettingStore();
+  const silent = {
+    ...format("silent"),
+    vcodec: "h264",
+    height: 1080,
+    width: 1920,
+    fps: 30,
+    vbr: 900,
+    filesize: 900,
+  };
+  const muxed = {
+    ...silent,
+    format_id: "muxed",
+    acodec: "aac",
+    vbr: null,
+    tbr: 1050,
+    filesize: 1050,
+  };
+  const audio = { ...format("original-opus"), acodec: "opus", format_note: "original" };
+  const select = (max: number, combined: VideoFormat, reverse = false, withAudio = true) =>
+    createPendingItem(
+      {
+        ...data,
+        videoFormats: reverse ? [combined, silent] : [silent, combined],
+        audioFormats: withAudio ? [audio] : [],
+      },
+      true,
+      captureDownloadPreferences(settings, {
+        ...createQuickPresetOptions(settings),
+        quickDownloadMode: "default",
+        quickMaxHeight: max,
+        preferredVideoCodec: "h264",
+        preferredAudioCodec: "opus",
+      }),
+    );
+  for (const max of [0, 1080]) {
+    for (const reverse of [false, true]) {
+      for (const combined of [muxed, { ...muxed, abr: 256 }, { ...muxed, vbr: 900 }]) {
+        expect(select(max, combined, reverse)).toMatchObject({
+          selectedVideoFormat: "silent",
+          selectedAudioFormat: "original-opus",
+        });
+      }
+      // Explicit video bitrate wins; total bytes do not break ties across stream types.
+      expect(select(max, { ...muxed, vbr: 950, abr: 256 }, reverse)).toMatchObject({
+        selectedVideoFormat: "muxed",
+        selectedAudioFormat: "",
+      });
+      expect(select(max, { ...muxed, vbr: 900 }, reverse, false).selectedVideoFormat).toBe("muxed");
+    }
+  }
+  expect(select(720, muxed).selectedVideoFormat).toBe("");
+});
