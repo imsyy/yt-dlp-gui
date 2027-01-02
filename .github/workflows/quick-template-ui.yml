@@ -1,0 +1,46 @@
+name: Quick templates UI smoke
+on:
+  push:
+    branches: ["test/quick-template-bitrate-178"]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Test actual Vue controls with synthetic local IPC
+        run: |
+          pnpm exec vite --host 127.0.0.1 --port 15766 --strictPort > /tmp/presets-vite.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:15766/.test/presets.html > /dev/null; then break; fi
+            sleep 1
+          done
+          python .test/presets-smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quick-template-ui
+          path: |
+            .test/template.png
+            .test/narrow.png
+            .test/failure.png
+            /tmp/presets-vite.log
+          include-hidden-files: true
