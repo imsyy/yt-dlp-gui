@@ -303,17 +303,38 @@ def native_preset_batch(js, invoke, directory, urls):
     assert click_text(js,".n-modal","Save")
     wait(lambda: js("return !document.querySelector('input[aria-label=\"Preset name\"]')?.getClientRects().length;"),"settings modal closed")
     wait(lambda:click_text(js,".home-page","Batch"),"batch mode")
-    wait(lambda:js("return !!document.querySelector('.input-panel textarea');"),"batch text input")
-    fill_input(js,".input-panel textarea","\n".join(urls))
-    wait(lambda:click_text(js,".input-panel","Download"),"submit actual batch")
+    # Vue keeps the outgoing Single panel during the mode-fade transition.
+    # The sentinel URL is still in that input: never submit its Download button.
+    textarea=".input-stage.is-batch .input-panel textarea"
+    wait(lambda:js("""const stage=document.querySelector('.input-stage.is-batch');
+        const panels=stage?.querySelectorAll('.input-panel');
+        return panels?.length===1 && !!panels[0].querySelector('textarea');"""),"batch panel settled")
+    input_text="\n".join(urls)
+    fill_input(js,textarea,input_text)
+    wait(lambda:js("""const input=document.querySelector(arguments[0]);
+        const panel=input?.closest('.input-panel');
+        if(!panel || input.value!==arguments[1] || input.disabled)return false;
+        const button=Array.from(panel.querySelectorAll('.submit-row button')).find(e=>
+            e.getClientRects().length && !e.disabled && e.textContent.trim()==='Download');
+        if(!button)return false;button.click();return true;""",[textarea,input_text]),"submit actual batch")
+    last_status=None
     def completed():
+        nonlocal last_status
         tasks=[t for t in invoke("db_get_tasks") if t["url"] in urls]
-        if len(tasks)!=2:return False
-        if any(t["status"]=="error" for t in tasks):
-            print("Synthetic preset task error",[(t["url"],t.get("error")) for t in tasks],flush=True)
-            return False
-        return tasks if all(t["status"]=="completed" for t in tasks) else False
-    tasks=wait(completed,"both named preset downloads completed",180)
+        status=[(t["url"],t["status"],t.get("error") or t.get("errorMessage")) for t in tasks]
+        if status!=last_status:
+            print("Synthetic preset task statuses",status,flush=True)
+            last_status=status
+        return tasks if len(tasks)==2 and all(t["status"]=="completed" for t in tasks) else False
+    try:
+        tasks=wait(completed,"both named preset downloads completed",180)
+    except Exception:
+        print("Batch route/panel state",js("""return {route:location.hash,panels:
+            Array.from(document.querySelectorAll('.input-panel')).map(p=>({
+                textarea:!!p.querySelector('textarea'),buttons:Array.from(p.querySelectorAll('.submit-row button')).map(b=>({text:b.textContent.trim(),disabled:b.disabled}))
+            }))};"""),flush=True)
+        print("Fixture task statuses",[(t['url'],t['status'],t.get('error') or t.get('errorMessage')) for t in invoke("db_get_tasks") if t['url'] in urls],flush=True)
+        raise
     results={}
     for task in tasks:
         assert not task["id"].startswith("prepare_")

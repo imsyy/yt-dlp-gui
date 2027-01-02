@@ -47,6 +47,7 @@ def main():
             "-f","lavfi","-i","anullsrc=r=44100:cl=stereo","-map","0:v","-map","1:a","-t","1",
             "-c:v","libx264","-c:a","aac","-f","dash",media/"sample.mpd")
         # Distinct local manifests share the generated non-music segments but retain distinct IDs.
+        shutil.copyfile(media/"sample.mpd",media/"sample-one.mpd")
         shutil.copyfile(media/"sample.mpd",media/"sample-two.mpd")
         shutil.copyfile(media/"sample.mpd",media/"legacy.mpd")
         preset_dest=root/"preset-output"
@@ -135,7 +136,8 @@ def main():
                 if arch=="amd64":
                     evidence["legacy_interrupted_retry"]=verify_interrupted_retry(js,invoke,prep_url,ready_url,legacy_dest,requests_seen)
                     evidence["named_preset_batch"]=native_preset_batch(js,invoke,preset_dest,
-                        [query_url,f"http://127.0.0.1:{server.server_port}/sample-two.mpd"])
+                        [base_url+"/sample-one.mpd",base_url+"/sample-two.mpd"])
+                    assert not any("/never-prepare.mpd" in path for path in requests_seen), requests_seen
                 assert_existing(invoke,existing,existing_hash)
             with session("candidate-relaunch",app,env,root,VERSION) as (js,invoke):
                 settings(js,True)
@@ -145,6 +147,7 @@ def main():
                 assert invoke("get_ytdlp_status")["isManaged"] and invoke("get_ytdlp_status")["runnable"]
                 if arch=="amd64":
                     evidence["named_preset_relaunch_persisted"]=assert_native_preset_relaunch(js,invoke,preset_dest,evidence["named_preset_batch"])
+                    assert not any("/never-prepare.mpd" in path for path in requests_seen), requests_seen
             assert_storage(db,existing,existing_hash)
             assert_schema7(db)
         finally:
