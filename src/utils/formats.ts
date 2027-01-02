@@ -66,16 +66,30 @@ export const selectTemplateVideoFormat = (
   maxHeight: number,
   preferredCodec: string,
   preferredFps: number,
+  hasSeparateAudio: boolean,
 ): string => {
   let best: VideoFormat | undefined;
-  const rank = (format: VideoFormat) => [
-    getVideoQualityResolution(format.height, format.width) ?? 0,
-    Number(preferredFps > 0 && Math.round(format.fps ?? 0) === preferredFps),
-    Number(getCodecKey(format.vcodec) === preferredCodec),
-    format.fps || 0,
-    format.vbr || format.tbr || 0,
-    format.filesize || format.filesize_approx || 0,
-  ];
+  const positive = (value?: number | null): number =>
+    value != null && Number.isFinite(value) && value > 0 ? value : 0;
+  const rank = (format: VideoFormat) => {
+    const silent = format.acodec === "none";
+    const total = positive(format.tbr);
+    const audio = positive(format.abr);
+    // A muxed stream's total rate includes audio; do not compare it directly to video-only bitrate.
+    const video = positive(format.vbr) || (silent ? total : audio ? positive(total - audio) : 0);
+    return [
+      getVideoQualityResolution(format.height, format.width) ?? 0,
+      Number(preferredFps > 0 && Math.round(format.fps ?? 0) === preferredFps),
+      Number(getCodecKey(format.vcodec) === preferredCodec),
+      positive(format.fps),
+      video,
+      // At equal video quality, keep the independent audio preference when available.
+      Number(silent === hasSeparateAudio),
+      // Compare total rate and size only between formats of the same kind.
+      video ? 0 : total,
+      positive(format.filesize) || positive(format.filesize_approx),
+    ];
+  };
   for (const format of formats) {
     const resolution = getVideoQualityResolution(format.height, format.width);
     if (maxHeight > 0 && (resolution == null || resolution > maxHeight)) continue;
