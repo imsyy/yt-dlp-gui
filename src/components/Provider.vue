@@ -35,6 +35,8 @@ import {
   dateHeIL,
   ruRU,
   dateRuRU,
+  jaJP,
+  dateJaJP,
   enUS,
   dateEnUS,
   darkTheme,
@@ -59,6 +61,7 @@ const naiveLocale = computed(() => {
   if (locale.value.startsWith("it")) return itIT;
   if (locale.value === "he-IL") return heIL;
   if (locale.value === "ru-RU") return ruRU;
+  if (locale.value === "ja-JP") return jaJP;
   return enUS;
 });
 const naiveDateLocale = computed(() => {
@@ -66,6 +69,7 @@ const naiveDateLocale = computed(() => {
   if (locale.value.startsWith("it")) return dateItIT;
   if (locale.value === "he-IL") return dateHeIL;
   if (locale.value === "ru-RU") return dateRuRU;
+  if (locale.value === "ja-JP") return dateJaJP;
   return dateEnUS;
 });
 

@@ -17,6 +17,11 @@
     "archiveStageNext": "最大 {count} 件のURLを追加",
     "archiveDiscardConfirm": "アーカイブの残り {count} 件を破棄しますか？",
     "batchPasted": "クリップボードから{count}件のURLを検出しました",
+    "fastPlaylistAnalysis": "プレイリストの高速解析",
+    "fastPlaylistAnalysisHint": "各動画の形式と字幕を確認せずに、項目の一覧だけを取得します。単体の動画は、これまでどおりすべて解析します。",
+    "fastPlaylistOverview": "これはプレイリストの概要です。詳細オプションを使えない場合、形式は自動で選択されます。プレイリストの形式と字幕を解析するには、上の更新ボタンを使ってください。",
+    "playlistIncomplete": "プレイリストを最後まで解析できませんでした。ダウンロードできるのは、解析できた項目だけです。",
+    "batchWithIncompletePlaylists": "一括解析：完了 {succeeded} 件、一部のみのプレイリスト {partial} 件、失敗 {failed} 件",
     "batchComplete": "一括解析が完了しました：成功{succeeded}件、失敗{failed}件",
     "batchAllFailed": "すべてのURLの解析に失敗しました",
     "pendingBehavior": "解析後にダウンロード設定を開く",
@@ -24,6 +29,7 @@
     "quickSettings": "クイックダウンロード設定",
     "quickPrepareFailed": "動画情報を取得できませんでした",
     "maxQuality": "最高画質",
+    "quickPreferredFps": "優先するフレームレート",
     "tips": [
       "ダウンロードに問題がある場合は、設定からCookieの設定やyt-dlpの更新をお試しください",
       "YouTube、Bilibili、Twitterなど多数のサイトに対応しています",
@@ -31,6 +37,21 @@
       "ダウンロード前に保存先フォルダを設定してください",
       "YouTubeの動画はDenoランタイムをインストールすると、すべてのフォーマットを取得できます",
       "キーボードの上下キーで解析履歴を切り替えられます"
-    ]
+    ],
+    "quickPresets": "テンプレート",
+    "renamePreset": "名前を変更",
+    "movePresetUp": "上へ移動",
+    "movePresetDown": "下へ移動",
+    "removePresetConfirm": "このテンプレートを削除しますか？",
+    "preferredVideoCodec": "動画コーデック",
+    "preferredAudioCodec": "音声コーデック",
+    "recipeSubtitleSidecar": "アプリの言語（別ファイル）",
+    "recipeSubtitleEmbed": "アプリの言語（埋め込み）",
+    "recipePlaylistHint": "プレイリストでは形式が自動で選択されます。画質の上限と字幕を使うには、個別の動画リンクが必要です。",
+    "recipePlaylistUnsupported": "個別の動画リンクを使うか、画質の上限と字幕を指定していないテンプレートを使ってください。",
+    "recipeArgsHint": "追加引数は、ダウンロードの設定より優先されることがあります。テンプレートでも、通常の解析設定が使われます。",
+    "audioQuality": "目標ビットレート（エンコード時）",
+    "noSubtitles": "なし",
+    "recipeVideoOnlyNoMatch": "このテンプレートに合う映像のみの形式がありません。"
   }
 }

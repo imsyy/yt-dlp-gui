@@ -7,6 +7,7 @@
     "save": "保存",
     "select": "選択",
     "refresh": "更新",
+    "loadMore": "さらに読み込む",
     "download": "ダウンロード",
     "paste": "貼り付け",
     "remove": "削除",
@@ -128,6 +129,17 @@
     "err_read_plugin": "プラグインパッケージの読み取りに失敗しました",
     "err_save_plugin": "プラグインパッケージの保存に失敗しました",
     "err_read_plugin_dir": "プラグインディレクトリの読み取りに失敗しました",
-    "err_open_dir": "ディレクトリを開けませんでした"
+    "err_open_dir": "ディレクトリを開けませんでした",
+    "err_ffmpeg_not_installed": "FFmpeg がインストールされていません。設定からダウンロードしてください",
+    "err_input_file_not_found": "入力する動画ファイルが見つかりません",
+    "err_output_path_required": "出力先のファイルパスを指定してください",
+    "err_same_input_output_path": "出力先を入力ファイルと同じパスにすることはできません",
+    "err_compress_output_exists": "出力先に同じ名前のファイルがあります。別のパスを選択してください。",
+    "err_save_compressed_video": "圧縮した動画を保存できませんでした",
+    "err_run_ffmpeg": "FFmpeg を実行できませんでした",
+    "err_run_ffprobe": "FFprobe を実行できませんでした",
+    "err_ffprobe_failed": "動画のメタデータを取得できませんでした",
+    "err_ffmpeg_failed": "FFmpeg の処理に失敗しました",
+    "err_recipe_video_selection": "このテンプレートには、条件に合う個別の動画形式が必要です。"
   }
 }

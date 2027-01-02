@@ -72,14 +72,30 @@
   "detail": {
     "videoLink": "動画リンク",
     "playlist": "プレイリスト",
+    "playlistPart": "パート {n}",
     "setDownloadDirFirst": "先にダウンロード先を設定してください",
     "refreshSuccess": "更新しました",
+    "playlistSelectionChanged": "プレイリストの一部の項目が変わりました。選択内容を確認してください。",
     "startDownloadFailed": "ダウンロードの開始に失敗しました",
     "audioOnly": "音声のみ",
     "videoOnly": "映像のみ",
+    "automaticPlaylistAudio": "項目ごとに自動選択",
+    "playlistAudioIdHint": "手動で選択した音声 ID は最初に解析した項目のものなので、ほかの項目では別の言語になることがあります。項目ごとに自動で選ぶには、選択を解除してください。",
     "defaultQuality": "デフォルト画質",
     "standardQualityNoMatch": "{height}p 以下の動画形式が選択されていません。形式を手動で選択するか、既定値を変更して再解析してください。",
     "unknownVideo": "不明な動画",
+    "unknownResolution": "解像度不明",
+    "audioRole": {
+      "original": "オリジナル",
+      "dubbed": "吹き替え",
+      "descriptive": "音声解説",
+      "default": "既定"
+    },
+    "audioChannels": {
+      "mono": "モノラル",
+      "stereo": "ステレオ",
+      "multi": "{count}ch"
+    },
     "end": "終了",
     "estimatedSize": "推定サイズ:",
     "downloadNow": "今すぐダウンロード",
