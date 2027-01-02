@@ -85,6 +85,10 @@
     "systemNotification": "システム通知",
     "all": "すべて",
     "noOverwrites": "既存ファイルを上書きしない",
+    "titleReplacement": "タイトルの置換",
+    "titleReplacementHint": "新しく解析した項目のタイトルを、ファイル名の生成とメタデータの埋め込みの前に、Python の正規表現で置き換えます。パターンを空にすると無効になります。",
+    "titleRegexPlaceholder": "パターン",
+    "titleReplacementPlaceholder": "置換後の文字列（空でも可）",
     "about": "このアプリについて",
     "aboutDesc": "Tauri 2 + Vue 3 + Naive UIで構築されたyt-dlpのGUIツール",
     "license": "ライセンス",
@@ -119,6 +123,7 @@
     "showTrayIcon": "システムトレイアイコンを表示",
     "showHomeTips": "ホーム画面のヒントを表示",
     "playlistSubfolders": "プレイリストごとに専用フォルダーに保存",
+    "autoSelectSubtitles": "アプリの言語の字幕を自動で選択",
     "startMaximized": "ウィンドウを最大化して起動",
     "jsRuntime": "JavaScript ランタイム",
     "jsRuntimeHint": "Deno はアプリ内でインストールできます。他のランタイムはシステムの PATH を使用します。"
